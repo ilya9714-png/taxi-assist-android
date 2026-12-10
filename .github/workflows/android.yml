@@ -109,10 +109,7 @@ jobs:
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml emulator-screenshots/window.xml
             adb logcat -d -t 4000 > emulator-screenshots/logcat.txt
-            if grep -E "FATAL EXCEPTION|Process: ru.taxiassist" emulator-screenshots/logcat.txt; then
-              echo "Application crash detected in logcat"
-              exit 1
-            fi
+            ! grep -E "FATAL EXCEPTION|Process: ru.taxiassist" emulator-screenshots/logcat.txt
       - name: Upload emulator screenshots and UI hierarchy
         if: always()
         uses: actions/upload-artifact@v4
