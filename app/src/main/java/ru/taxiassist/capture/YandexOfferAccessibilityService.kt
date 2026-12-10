@@ -72,8 +72,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     private fun extractFare(text: String): Double? {
         val patterns = listOf(
-            Regex("""(?i)(\\d[\\d\\s ]*(?:[,.]\\d{1,2})?)\\s*(?:₽|руб(?:\\.|лей|ля)?)"""),
-            Regex("""(?:₽|руб(?:\\.|лей|ля)?)\\s*(\\d[\\d\\s ]*(?:[,.]\\d{1,2})?)""", RegexOption.IGNORE_CASE)
+            Regex("""(?i)(\d[\d\s ]*(?:[,.]\d{1,2})?)\s*(?:₽|руб(?:\.|лей|ля)?)"""),
+            Regex("""(?:₽|руб(?:\.|лей|ля)?)\s*(\d[\d\s ]*(?:[,.]\d{1,2})?)""", RegexOption.IGNORE_CASE)
         )
         for (pattern in patterns) {
             val match = pattern.find(text) ?: continue
