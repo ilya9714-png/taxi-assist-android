@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                                 Text("Умный помощник водителя", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
                             Surface(color = PaleGreen, shape = RoundedCornerShape(50)) {
-                                Text("MVP 0.3", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text("MVP 0.4", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             }
                         }
 
