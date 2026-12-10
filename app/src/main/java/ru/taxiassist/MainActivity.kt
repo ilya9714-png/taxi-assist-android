@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
     val tax = orders.sumOf { it.taxRub }
     val fuel = orders.sumOf { (it.totalVehicleKm ?: 0.0) * (1700.0 / 300.0) }
     val fixed = if (orders.isEmpty()) 0.0 else 4230.0 / 10.0 * orders.size
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Экономика смены", color = Ink, style = MaterialTheme.typography.headlineMedium)
         Text("Выручка, удержания и расходы", color = Muted)
         SoftCard {
@@ -297,7 +297,7 @@ class MainActivity : ComponentActivity() {
 @Composable private fun SettingsPage(notifications: Boolean, setNotifications: (Boolean) -> Unit,
     animations: Boolean, setAnimations: (Boolean) -> Unit, dark: Boolean, setDark: (Boolean) -> Unit,
     accessibility: () -> Unit, overlay: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Настройки", color = Ink, style = MaterialTheme.typography.headlineMedium)
         SoftCard {
             Text("Распознавание заказов", color = Muted, style = MaterialTheme.typography.labelMedium)
