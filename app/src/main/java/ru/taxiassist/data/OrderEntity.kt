@@ -24,5 +24,6 @@ data class OrderEntity(
     val pickupKm: Double? = null,
     val pickupMinutes: Int? = null,
     val tripKm: Double? = null,
-    val tripMinutes: Int? = null
+    val tripMinutes: Int? = null,
+    val surgeMultiplier: Double = 1.0
 )
