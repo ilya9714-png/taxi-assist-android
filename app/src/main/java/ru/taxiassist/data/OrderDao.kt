@@ -15,4 +15,7 @@ interface OrderDao {
 
     @Query("SELECT COUNT(*) FROM orders")
     suspend fun count(): Int
+
+    @Query("SELECT COUNT(*) FROM orders WHERE status = 'OFFERED' AND passengerFareRub = :fareRub AND createdAtMillis >= :sinceMillis")
+    suspend fun countRecentMatchingOffers(fareRub: Double, sinceMillis: Long): Int
 }
