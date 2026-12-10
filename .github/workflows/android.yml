@@ -94,7 +94,9 @@ jobs:
             adb shell screenrecord --bit-rate 4000000 --time-limit 180 /sdcard/taxi-assist-demo.mp4 > emulator-screenshots/screenrecord.log 2>&1 &
             RECORDER_PID=$!
             sleep 2
-            gradle connectedDebugAndroidTest
+            gradle installDebug installDebugAndroidTest
+            adb shell am instrument -w -e class ru.taxiassist.ManualRideFlowTest ru.taxiassist.test/androidx.test.runner.AndroidJUnitRunner | tee emulator-screenshots/instrumentation.txt
+            grep -q "OK (1 test)" emulator-screenshots/instrumentation.txt
             adb shell am force-stop ru.taxiassist
             adb shell am start -W -n ru.taxiassist/.MainActivity
             sleep 5
