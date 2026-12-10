@@ -125,9 +125,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Button(
                                     onClick = {
-                                        val f = fare.toDoubleOrNull()
-                                        val a = accrual.toDoubleOrNull()
-                                        val distance = km.toDoubleOrNull()
+                                        val f = fare.replace(',', '.').toDoubleOrNull()
+                                        val a = accrual.replace(',', '.').toDoubleOrNull()
+                                        val distance = km.replace(',', '.').toDoubleOrNull()
                                         val invalid = listOf(f, a, distance).any { it != null && (!it.isFinite() || it < 0.0) }
                                         if (invalid || (fare.isNotBlank() && f == null) ||
                                             (accrual.isNotBlank() && a == null) || (km.isNotBlank() && distance == null)
