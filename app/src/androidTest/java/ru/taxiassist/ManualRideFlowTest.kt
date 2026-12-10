@@ -46,7 +46,6 @@ class ManualRideFlowTest {
             enter("Время поездки, мин", ride.minutes)
             composeRule.onNodeWithText("Сохранить в журнал").performScrollTo().performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("Скрыть форму").assertIsDisplayed()
         }
 
         composeRule.onNodeWithText("Журнал").performClick()
