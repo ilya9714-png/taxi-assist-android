@@ -10,6 +10,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
+import ru.taxiassist.core.OfferFareParser
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -43,7 +44,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
 
         val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH)
-        val fare = extractFare(content)
+        val fare = OfferFareParser.extractFare(content)
         val message = when {
             content.isBlank() -> "TAXI ASSIST\nКарточка пока не распознана"
             fare != null -> {
@@ -68,19 +69,6 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 child.recycle()
             }
         }
-    }
-
-    private fun extractFare(text: String): Double? {
-        val patterns = listOf(
-            Regex("""(?i)(\d[\d\s ]*(?:[,.]\d{1,2})?)\s*(?:₽|руб(?:\.|лей|ля)?)"""),
-            Regex("""(?:₽|руб(?:\.|лей|ля)?)\s*(\d[\d\s ]*(?:[,.]\d{1,2})?)""", RegexOption.IGNORE_CASE)
-        )
-        for (pattern in patterns) {
-            val match = pattern.find(text) ?: continue
-            val raw = match.groupValues[1].replace(" ", "").replace(" ", "").replace(',', '.')
-            raw.toDoubleOrNull()?.takeIf { it in 10.0..100000.0 }?.let { return it }
-        }
-        return null
     }
 
     private fun showOverlay(message: String) {
