@@ -15,23 +15,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import ru.taxiassist.core.OfferFareParser
+import ru.taxiassist.core.OfferDetailsParser
+import ru.taxiassist.core.ParsedOfferDetails
 import ru.taxiassist.data.OrderEntity
 import ru.taxiassist.data.TaxiDatabase
 import java.text.NumberFormat
 import java.util.Locale
 
-/**
- * Reads visible accessibility text only from Yandex Pro.
- * Automatically journals detected offer fares. It never takes screenshots,
- * presses buttons, accepts trips, or sends captured data over the network.
- */
+/** Reads only visible Yandex Pro accessibility text. Never taps or accepts orders. */
 class YandexOfferAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var overlay: TextView? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val database by lazy { TaxiDatabase.get(applicationContext) }
-    private var lastSeenFare: Double? = null
+    private var lastSignature: String? = null
     private var lastSeenAtMillis: Long = 0L
 
     override fun onServiceConnected() {
@@ -44,55 +41,52 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             hideOverlay()
             return
         }
-
-        val root = rootInActiveWindow
-        if (root == null) {
-            hideOverlay()
-            return
-        }
-
+        val root = rootInActiveWindow ?: run { hideOverlay(); return }
         val texts = mutableListOf<String>()
-        try {
-            collectText(root, texts)
-        } finally {
-            root.recycle()
-        }
-
+        try { collectText(root, texts) } finally { root.recycle() }
         val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH)
-        val fare = OfferFareParser.extractFare(content)
-        if (fare != null) recordOfferFare(fare)
+        val details = OfferDetailsParser.parse(content)
+        if (details.explicitFareRub != null || details.pickupKm != null ||
+            details.tariff != null || details.surgeMultiplier != null) recordOffer(details)
 
-        val message = when {
-            content.isBlank() -> "TAXI ASSIST\nКарточка пока не распознана"
-            fare != null -> {
-                val formatted = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
-                    maximumFractionDigits = 0
-                }.format(fare)
-                "TAXI ASSIST  •  ЯНДЕКС ПРО\nЦена предложения: $formatted ₽\nЗаказ записан автоматически"
-            }
-            else -> "TAXI ASSIST  •  ЯНДЕКС ПРО\nКарточка обнаружена\nЦена не распознана"
+        val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 }
+        val lines = mutableListOf("TAXI ASSIST  •  ЯНДЕКС ПРО")
+        details.explicitFareRub?.let { lines += "Цена на карточке: ${money.format(it)} ₽" }
+        details.tariff?.let { lines += "Тариф: ${it.title}" }
+        details.pickupKm?.let { km ->
+            lines += "Подача: ${String.format(Locale.US, "%.2f", km)} км${details.pickupMinutes?.let { " · $it мин" } ?: ""}"
         }
-        showOverlay(message)
+        details.surgeMultiplier?.let { lines += "Коэффициент: ×${money.format(it)}" }
+        details.destinationSurchargeRub?.let { lines += "Доплата точки Б: +${money.format(it)} ₽" }
+        lines += if (details.explicitFareRub != null) "Цена распознана" else "Маршрут А → Б уточняется"
+        lines += "Прогноз прибыли: недостаточно данных"
+        showOverlay(lines.joinToString("\n"))
     }
 
-    private fun recordOfferFare(fare: Double) {
+    private fun recordOffer(details: ParsedOfferDetails) {
         val now = System.currentTimeMillis()
-        if (lastSeenFare == fare && now - lastSeenAtMillis < OFFER_DEBOUNCE_MS) return
-        lastSeenFare = fare
+        val signature = listOf(details.explicitFareRub, details.pickupKm, details.tariff,
+            details.surgeMultiplier, details.destinationSurchargeRub,
+            details.pickupAddress, details.destinationAddress).joinToString("|")
+        if (lastSignature == signature && now - lastSeenAtMillis < OFFER_DEBOUNCE_MS) return
+        lastSignature = signature
         lastSeenAtMillis = now
-
         serviceScope.launch {
+            val fare = details.explicitFareRub
             val since = now - DUPLICATE_WINDOW_MS
-            if (database.orderDao().countRecentMatchingOffers(fare, since) == 0) {
-                database.orderDao().insert(
-                    OrderEntity(
-                        passengerFareRub = fare,
-                        driverAccrualRub = null,
-                        totalVehicleKm = null,
-                        createdAtMillis = now,
-                        status = "OFFERED"
-                    )
-                )
+            if (fare == null || database.orderDao().countRecentMatchingOffers(fare, since) == 0) {
+                database.orderDao().insert(OrderEntity(
+                    passengerFareRub = fare,
+                    driverAccrualRub = null,
+                    totalVehicleKm = null,
+                    createdAtMillis = now,
+                    status = "OFFERED",
+                    tariff = details.tariff?.title,
+                    pickupAddress = details.pickupAddress,
+                    destinationAddress = details.destinationAddress,
+                    pickupKm = details.pickupKm,
+                    pickupMinutes = details.pickupMinutes
+                ))
             }
         }
     }
@@ -102,11 +96,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(out::add)
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            try {
-                collectText(child, out)
-            } finally {
-                child.recycle()
-            }
+            try { collectText(child, out) } finally { child.recycle() }
         }
     }
 
@@ -133,36 +123,23 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                     WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = 72
-            }
-            try {
-                wm.addView(view, params)
-                overlay = view
-            } catch (_: WindowManager.BadTokenException) {
-                return
-            } catch (_: SecurityException) {
-                return
-            }
+            ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 72 }
+            try { wm.addView(view, params); overlay = view }
+            catch (_: WindowManager.BadTokenException) { return }
+            catch (_: SecurityException) { return }
         }
         view.text = message
     }
 
     private fun hideOverlay() {
         val view = overlay ?: return
-        try {
-            windowManager?.removeView(view)
-        } catch (_: IllegalArgumentException) {
-            // The window may already have been removed by the system.
-        } catch (_: SecurityException) {
-            // Permission can be revoked while the service is active.
-        }
+        try { windowManager?.removeView(view) }
+        catch (_: IllegalArgumentException) { }
+        catch (_: SecurityException) { }
         overlay = null
     }
 
     override fun onInterrupt() = hideOverlay()
-
     override fun onDestroy() {
         hideOverlay()
         serviceScope.cancel()
