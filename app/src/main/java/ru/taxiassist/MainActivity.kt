@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
                     var status by remember { mutableStateOf("COMPLETED") }
                     var message by remember { mutableStateOf("Все записи сохраняются на этом телефоне") }
                     val orders = remember { mutableStateListOf<OrderEntity>() }
-                    val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")) }
+                    val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 2; minimumFractionDigits = 0 } }
                     val settings = remember {
                         ShiftCostSettings(
                             rentRub = 3500.0,
