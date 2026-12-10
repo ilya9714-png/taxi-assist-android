@@ -78,7 +78,7 @@ object OfferDetailsParser {
 
     fun parse(text: String): ParsedOfferDetails {
         val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
-        val pickup = Regex("""(?i)([0-9]+(?:[,.][0-9]+)?)\s*км\s*[·•]\s*([0-9]+)\s*мин""").find(normalized)
+        val pickup = Regex("""(?i)([0-9]+(?:[,.][0-9]+)?)\s*(км|м)\s*[·•]\s*([0-9]+)\s*мин""").find(normalized)
         val tariff = when {
             Regex("""(?i)\bкомфорт\s*\+""").containsMatchIn(normalized) -> TaxiTariff.COMFORT_PLUS
             Regex("""(?i)\bкомфорт\b""").containsMatchIn(normalized) -> TaxiTariff.COMFORT
