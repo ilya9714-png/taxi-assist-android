@@ -92,8 +92,8 @@ object OfferDetailsParser {
         val pickupAddress = Regex("""(?i)(?:точка\s*а|откуда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
         val destinationAddress = Regex("""(?i)(?:точка\s*б|куда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
         return ParsedOfferDetails(
-            pickupKm = pickup?.groupValues?.get(1)?.let(::number),
-            pickupMinutes = pickup?.groupValues?.get(2)?.toIntOrNull(),
+            pickupKm = pickup?.let { match -> (number(match.groupValues[1]) ?: 0.0).let { if (match.groupValues[2].equals("м", true)) it / 1000.0 else it } },
+            pickupMinutes = pickup?.groupValues?.get(3)?.toIntOrNull(),
             tariff = tariff,
             surgeMultiplier = multiplier,
             destinationSurchargeRub = destinationExtra,
