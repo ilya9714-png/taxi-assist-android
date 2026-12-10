@@ -93,11 +93,12 @@ object OfferDetailsParser {
             .find(normalized)?.groupValues?.get(1)?.let(::number)
         // Do not mistake a destination surcharge (e.g. "+540 ₽") for the order fare.
         // Accept an amount only when it is explicitly tied to a price label.
-        val fare = Regex("""(?i)(?:цена\\s*(?:факт|заказа)?|стоимость\\s*(?:заказа|поездки)?)\\s*[:：]?\\s*([0-9][0-9 \\u00A0\\u202F]*)(?:[,.]([0-9]{1,2}))?\\s*(?:₽|руб(?:лей|ля)?|р\\b)""")
+        val fare = Regex("""(?i)(?:цена\s*(?:факт|заказа)?|стоимость\s*(?:заказа|поездки)?)\s*[:：]?\s*([0-9][0-9\s]*)(?:[,.]([0-9]{1,2}))?\s*(?:₽|руб(?:лей|ля)?|р\b)""")
             .find(normalized)?.let { match ->
-                val whole = match.groupValues[1].replace(" ", "").replace("\\u00A0", "").replace("\\u202F", "")
+                val whole = match.groupValues[1].filterNot { it.isWhitespace() }
                 val fraction = match.groupValues[2]
                 (whole + if (fraction.isNotEmpty()) ".$fraction" else "").toDoubleOrNull()
+            }
             }
         val pickupAddress = Regex("""(?i)(?:точка\s*а|откуда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
         val destinationAddress = Regex("""(?i)(?:точка\s*б|куда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
