@@ -3,6 +3,7 @@ package ru.taxiassist
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,15 +11,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -38,13 +46,28 @@ import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
 
+private val Ink = Color(0xFF15263D)
+private val Muted = Color(0xFF68788D)
+private val Accent = Color(0xFF176B58)
+private val Canvas = Color(0xFFF3F6F8)
+private val PaleGreen = Color(0xFFE5F2ED)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val database = TaxiDatabase.get(this)
         setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
+            val scheme = lightColorScheme(
+                primary = Accent,
+                onPrimary = Color.White,
+                secondary = Color(0xFF347D9A),
+                background = Canvas,
+                surface = Color.White,
+                onSurface = Ink,
+                onBackground = Ink
+            )
+            MaterialTheme(colorScheme = scheme) {
+                Surface(Modifier.fillMaxSize(), color = Canvas) {
                     var fare by remember { mutableStateOf("") }
                     var accrual by remember { mutableStateOf("") }
                     var km by remember { mutableStateOf("") }
@@ -52,7 +75,7 @@ class MainActivity : ComponentActivity() {
                     var parkFee by remember { mutableStateOf("0") }
                     var tax by remember { mutableStateOf("0") }
                     var status by remember { mutableStateOf("COMPLETED") }
-                    var message by remember { mutableStateOf("Записи сохраняются только на этом телефоне") }
+                    var message by remember { mutableStateOf("Все записи сохраняются на этом телефоне") }
                     val orders = remember { mutableStateListOf<OrderEntity>() }
                     val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")) }
                     val settings = remember {
@@ -103,143 +126,153 @@ class MainActivity : ComponentActivity() {
                     }
 
                     Column(
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text("TAXI ASSIST", style = MaterialTheme.typography.headlineMedium)
-                        Text("MVP 0.2 · журнал и экономика заказа")
-
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Сегодня", style = MaterialTheme.typography.titleMedium)
-                                Text("Завершено поездок: ${completedToday.size}")
-                                Text("Начислено водителю: ${money.format(todayAccrual)} ₽")
-                                Text("Пробег завершённых поездок: ${money.format(todayKm)} км")
-                                Text("Расчётная чистая прибыль: ${money.format(todayNet)} ₽")
-                                Text("Учтено в расчёте: ${todayProfitRows.size} из ${completedToday.size} поездок")
-                                Text("Все предложения за день: ${todayOrders.size}")
-                                Text(
-                                    "Оценка по введённым удержаниям и текущим настройкам. Не является фактическим отчётом парка.",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("TAXI ASSIST", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Ink)
+                                Text("Умный помощник водителя", style = MaterialTheme.typography.bodySmall, color = Muted)
+                            }
+                            Surface(color = PaleGreen, shape = RoundedCornerShape(50)) {
+                                Text("MVP 0.3", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             }
                         }
 
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Добавить предложение", style = MaterialTheme.typography.titleMedium)
-                                OutlinedTextField(value = fare, onValueChange = { fare = it }, label = { Text("Цена пассажира, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = accrual, onValueChange = { accrual = it }, label = { Text("Начисление водителю до удержаний, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = km, onValueChange = { km = it }, label = { Text("Пробег с подачей, км") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                Text("Удержания по этому заказу (₽)", style = MaterialTheme.typography.labelLarge)
-                                OutlinedTextField(value = yandexFee, onValueChange = { yandexFee = it }, label = { Text("Комиссия Яндекса") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = parkFee, onValueChange = { parkFee = it }, label = { Text("Комиссия парка") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = tax, onValueChange = { tax = it }, label = { Text("Налог") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                Text("Статус предложения", style = MaterialTheme.typography.labelLarge)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    StatusChoice("Выполнен", "COMPLETED", status) { status = it }
-                                    StatusChoice("Пропущен", "SKIPPED", status) { status = it }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = Ink)
+                        ) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("ТВОЙ РЕЗУЛЬТАТ СЕГОДНЯ", color = Color(0xFFB8C7D8), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text("${money.format(todayNet)} ₽", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                                Text("Расчётная чистая прибыль по ${todayProfitRows.size} поездкам", color = Color(0xFFD5E0E9), style = MaterialTheme.typography.bodySmall)
+                                androidx.compose.foundation.layout.FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    MetricPill("${completedToday.size} поездок")
+                                    MetricPill("${money.format(todayKm)} км")
+                                    MetricPill("${money.format(todayAccrual)} ₽ начислено")
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    StatusChoice("Истёк", "EXPIRED", status) { status = it }
-                                    StatusChoice("Отмена", "CANCELLED", status) { status = it }
-                                }
-                                Button(
-                                    onClick = {
-                                        fun parse(value: String) = value.replace(',', '.').toDoubleOrNull()
-                                        val f = parse(fare)
-                                        val a = parse(accrual)
-                                        val distance = parse(km)
-                                        val yf = parse(yandexFee)
-                                        val pf = parse(parkFee)
-                                        val t = parse(tax)
-                                        val values = listOf(f, a, distance, yf, pf, t)
-                                        val invalid = values.any { it != null && (!it.isFinite() || it < 0.0) } ||
-                                            (fare.isNotBlank() && f == null) ||
-                                            (accrual.isNotBlank() && a == null) ||
-                                            (km.isNotBlank() && distance == null) ||
-                                            (yandexFee.isNotBlank() && yf == null) ||
-                                            (parkFee.isNotBlank() && pf == null) ||
-                                            (tax.isNotBlank() && t == null)
-                                        if (invalid) {
-                                            message = "Проверь числа: используй цифры и точку или запятую"
-                                        } else {
-                                            lifecycleScope.launch {
-                                                database.orderDao().insert(
-                                                    OrderEntity(
-                                                        passengerFareRub = f,
-                                                        driverAccrualRub = a,
-                                                        totalVehicleKm = distance,
-                                                        createdAtMillis = System.currentTimeMillis(),
-                                                        status = status,
-                                                        yandexCommissionRub = yf ?: 0.0,
-                                                        parkCommissionRub = pf ?: 0.0,
-                                                        taxRub = t ?: 0.0
-                                                    )
-                                                )
-                                                fare = ""
-                                                accrual = ""
-                                                km = ""
-                                                yandexFee = "0"
-                                                parkFee = "0"
-                                                tax = "0"
-                                                status = "COMPLETED"
-                                                message = "Предложение сохранено"
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Сохранить в журнал") }
-                                Text(message, style = MaterialTheme.typography.bodySmall)
                             }
                         }
 
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("Как считается прибыль", style = MaterialTheme.typography.titleMedium)
-                                Text("Аренда 3 500 + парк 290 + страховка 440 = 4 230 ₽ за смену.")
-                                Text("Для оценки фиксированные расходы делятся на 10 заказов: 423 ₽ на заказ.")
-                                Text("Топливо: 1 700 ₽ / 300 км = 5,67 ₽/км.")
-                                Text("Открытие точки Б: 4% от цены пассажира.")
-                                Text("Комиссии и налог вводятся вручную. Если начисление уже после удержания — оставь соответствующее поле 0, чтобы не вычитать дважды.")
-                            }
+                        Text("БЫСТРАЯ СВОДКА", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            MiniMetric("Предложений", todayOrders.size.toString(), Modifier.weight(1f))
+                            MiniMetric("Выполнено", completedToday.size.toString(), Modifier.weight(1f))
+                            MiniMetric("В журнале", orders.size.toString(), Modifier.weight(1f))
                         }
 
-                        Row(Modifier.fillMaxWidth()) {
-                            Text("История предложений", style = MaterialTheme.typography.titleLarge)
-                            Spacer(Modifier.weight(1f))
-                            Text("Всего: ${orders.size}")
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            orders.forEach { order ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(statusLabel(order.status), style = MaterialTheme.typography.titleSmall)
-                                        Text("Пассажир: ${order.passengerFareRub?.let { money.format(it) } ?: "не указана"} ₽")
-                                        Text("Водителю: ${order.driverAccrualRub?.let { money.format(it) } ?: "не указано"} ₽")
-                                        Text("Пробег: ${order.totalVehicleKm?.let { money.format(it) } ?: "не указан"} км")
-                                        if (order.passengerFareRub != null && order.driverAccrualRub != null && order.totalVehicleKm != null) {
-                                            val result = FinancialEngine.calculate(
-                                                OrderFinancialInput(
-                                                    driverAccrualBeforeListedDeductionsRub = order.driverAccrualRub,
-                                                    passengerFareRub = order.passengerFareRub,
-                                                    yandexCommissionRub = order.yandexCommissionRub,
-                                                    parkCommissionRub = order.parkCommissionRub,
-                                                    taxRub = order.taxRub,
-                                                    totalVehicleKm = order.totalVehicleKm,
-                                                    settings = settings
+                        SectionCard(title = "Новое предложение", subtitle = "Внеси данные поездки — расходы посчитаются автоматически.") {
+                            OutlinedTextField(value = fare, onValueChange = { fare = it }, label = { Text("Цена пассажира, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = accrual, onValueChange = { accrual = it }, label = { Text("Начисление водителю до удержаний, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = km, onValueChange = { km = it }, label = { Text("Пробег с подачей, км") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            Text("УДЕРЖАНИЯ ПО ЗАКАЗУ", color = Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            OutlinedTextField(value = yandexFee, onValueChange = { yandexFee = it }, label = { Text("Комиссия Яндекса, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = parkFee, onValueChange = { parkFee = it }, label = { Text("Комиссия парка, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = tax, onValueChange = { tax = it }, label = { Text("Налог, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            Text("СТАТУС", color = Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                StatusChoice("Выполнен", "COMPLETED", status) { status = it }
+                                StatusChoice("Пропущен", "SKIPPED", status) { status = it }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                StatusChoice("Истёк", "EXPIRED", status) { status = it }
+                                StatusChoice("Отмена", "CANCELLED", status) { status = it }
+                            }
+                            Button(
+                                onClick = {
+                                    fun parse(value: String) = value.replace(',', '.').toDoubleOrNull()
+                                    val f = parse(fare)
+                                    val a = parse(accrual)
+                                    val distance = parse(km)
+                                    val yf = parse(yandexFee)
+                                    val pf = parse(parkFee)
+                                    val t = parse(tax)
+                                    val invalid = listOf(f, a, distance, yf, pf, t).any { it != null && (!it.isFinite() || it < 0.0) } ||
+                                        (fare.isNotBlank() && f == null) || (accrual.isNotBlank() && a == null) ||
+                                        (km.isNotBlank() && distance == null) || (yandexFee.isNotBlank() && yf == null) ||
+                                        (parkFee.isNotBlank() && pf == null) || (tax.isNotBlank() && t == null)
+                                    if (invalid) {
+                                        message = "Проверь числа: используй цифры и точку или запятую"
+                                    } else {
+                                        lifecycleScope.launch {
+                                            database.orderDao().insert(
+                                                OrderEntity(
+                                                    passengerFareRub = f,
+                                                    driverAccrualRub = a,
+                                                    totalVehicleKm = distance,
+                                                    createdAtMillis = System.currentTimeMillis(),
+                                                    status = status,
+                                                    yandexCommissionRub = yf ?: 0.0,
+                                                    parkCommissionRub = pf ?: 0.0,
+                                                    taxRub = t ?: 0.0
                                                 )
                                             )
-                                            Text("Расчётная чистая прибыль: ${money.format(result.netProfitRub)} ₽")
+                                            fare = ""; accrual = ""; km = ""
+                                            yandexFee = "0"; parkFee = "0"; tax = "0"
+                                            status = "COMPLETED"
+                                            message = "✓ Предложение сохранено в журнал"
                                         }
-                                        Text(
-                                            java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("ru", "RU")).format(order.createdAtMillis),
-                                            style = MaterialTheme.typography.bodySmall
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Accent)
+                            ) { Text("Сохранить поездку", fontWeight = FontWeight.Bold) }
+                            Text(message, style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+
+                        SectionCard(title = "Экономика смены", subtitle = "Параметры расчёта сейчас заданы по твоим исходным оценкам.") {
+                            CostLine("Аренда", "3 500 ₽")
+                            CostLine("Парк + страховка", "730 ₽")
+                            CostLine("Фиксированные расходы", "4 230 ₽ / смена")
+                            CostLine("Топливо", "5,67 ₽ / км")
+                            CostLine("Открытие точки Б", "4% от цены пассажира")
+                            Text("Фиксированные расходы распределяются на 10 заказов. Комиссии и налог вводятся вручную. Если начисление уже после удержания — оставь соответствующее поле равным 0.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("История поездок", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
+                            Text("${orders.size} записей", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+                        if (orders.isEmpty()) {
+                            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                                Text("Пока записей нет. Добавь первое предложение — оно появится здесь.", Modifier.padding(16.dp), color = Muted)
+                            }
+                        }
+                        orders.forEach { order ->
+                            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(statusLabel(order.status), fontWeight = FontWeight.Bold, color = Ink)
+                                        Text(java.text.SimpleDateFormat("dd.MM HH:mm", Locale("ru", "RU")).format(order.createdAtMillis), color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text("Пассажир: ${order.passengerFareRub?.let { money.format(it) } ?: "—"} ₽  ·  Водителю: ${order.driverAccrualRub?.let { money.format(it) } ?: "—"} ₽")
+                                    Text("Пробег: ${order.totalVehicleKm?.let { money.format(it) } ?: "—"} км", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    if (order.passengerFareRub != null && order.driverAccrualRub != null && order.totalVehicleKm != null) {
+                                        val result = FinancialEngine.calculate(
+                                            OrderFinancialInput(
+                                                driverAccrualBeforeListedDeductionsRub = order.driverAccrualRub,
+                                                passengerFareRub = order.passengerFareRub,
+                                                yandexCommissionRub = order.yandexCommissionRub,
+                                                parkCommissionRub = order.parkCommissionRub,
+                                                taxRub = order.taxRub,
+                                                totalVehicleKm = order.totalVehicleKm,
+                                                settings = settings
+                                            )
                                         )
+                                        Surface(color = PaleGreen, shape = RoundedCornerShape(10.dp)) {
+                                            Text("Чистыми по расчёту: ${money.format(result.netProfitRub)} ₽", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                        }
                                     }
                                 }
                             }
                         }
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
@@ -248,9 +281,45 @@ class MainActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
+private fun MetricPill(text: String) {
+    Surface(color = Color(0xFF2B3D54), shape = RoundedCornerShape(50)) {
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun MiniMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(value, color = Ink, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+            Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun SectionCard(title: String, subtitle: String, content: @androidx.compose.runtime.Composable Column.() -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
+            content()
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun CostLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(value, color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@androidx.compose.runtime.Composable
 private fun StatusChoice(title: String, value: String, selected: String, onSelect: (String) -> Unit) {
-    if (selected == value) Button(onClick = { onSelect(value) }) { Text(title) }
-    else OutlinedButton(onClick = { onSelect(value) }) { Text(title) }
+    if (selected == value) Button(onClick = { onSelect(value) }, shape = RoundedCornerShape(12.dp)) { Text(title) }
+    else OutlinedButton(onClick = { onSelect(value) }, shape = RoundedCornerShape(12.dp)) { Text(title) }
 }
 
 private fun statusLabel(status: String): String = when (status) {
