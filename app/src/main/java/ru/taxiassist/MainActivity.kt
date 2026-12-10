@@ -6,7 +6,15 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -51,11 +59,11 @@ import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
 
-private val Ink = Color(0xFF15263D)
-private val Muted = Color(0xFF68788D)
-private val Accent = Color(0xFF176B58)
-private val Canvas = Color(0xFFF3F6F8)
-private val PaleGreen = Color(0xFFE5F2ED)
+private val Ink = Color(0xFF17243A)
+private val Muted = Color(0xFF7A8798)
+private val Accent = Color(0xFF167C65)
+private val Canvas = Color(0xFFF4F6FA)
+private val PaleGreen = Color(0xFFE6F5EF)
 
 @OptIn(ExperimentalLayoutApi::class)
 class MainActivity : ComponentActivity() {
@@ -81,7 +89,8 @@ class MainActivity : ComponentActivity() {
                     var parkFee by remember { mutableStateOf("0") }
                     var tax by remember { mutableStateOf("0") }
                     var status by remember { mutableStateOf("COMPLETED") }
-                    var message by remember { mutableStateOf("Все записи сохраняются на этом телефоне") }
+                    var message by remember { mutableStateOf("Предложения сохраняются автоматически, когда Яндекс Про показывает цену") }
+                    var manualEntryExpanded by remember { mutableStateOf(false) }
                     val orders = remember { mutableStateListOf<OrderEntity>() }
                     val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 2; minimumFractionDigits = 0 } }
                     val settings = remember {
@@ -141,7 +150,7 @@ class MainActivity : ComponentActivity() {
                                 Text("Умный помощник водителя", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
                             Surface(color = PaleGreen, shape = RoundedCornerShape(50)) {
-                                Text("MVP 0.4", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text("SMART DRIVE", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -158,7 +167,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(14.dp)
                             ) { Text("2. Включить чтение TAXI ASSIST") }
-                            Text("В списке специальных возможностей выбери TAXI ASSIST и разреши службу. Сервис читает текст только из ru.yandex.taximeter; он не нажимает кнопки и не принимает заказы.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("После включения TAXI ASSIST сам считывает видимую цену предложения и добавляет её в журнал. Сервис читает только Яндекс Про, не нажимает кнопки и не принимает заказы. Пробег и фактические начисления пока требуют отдельного способа получения.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
 
                         Card(
@@ -168,7 +177,9 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("ТВОЙ РЕЗУЛЬТАТ СЕГОДНЯ", color = Color(0xFFB8C7D8), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                Text("${money.format(todayNet)} ₽", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                                AnimatedContent(targetState = todayNet, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "daily-profit") { value ->
+                                    Text("${money.format(value)} ₽", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                                }
                                 Text("Расчётная чистая прибыль по ${todayProfitRows.size} поездкам", color = Color(0xFFD5E0E9), style = MaterialTheme.typography.bodySmall)
                                 androidx.compose.foundation.layout.FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -188,7 +199,17 @@ class MainActivity : ComponentActivity() {
                             MiniMetric("В журнале", orders.size.toString(), Modifier.weight(1f))
                         }
 
-                        SectionCard(title = "Новое предложение", subtitle = "Внеси данные поездки — расходы посчитаются автоматически.") {
+                        OutlinedButton(
+                            onClick = { manualEntryExpanded = !manualEntryExpanded },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp)
+                        ) { Text(if (manualEntryExpanded) "Скрыть ручной ввод" else "Ручной ввод — только если заказ не распознан") }
+                        AnimatedVisibility(
+                            visible = manualEntryExpanded,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically()
+                        ) {
+                        SectionCard(title = "Ручное добавление", subtitle = "Резервный способ. Обычные предложения с распознанной ценой заносятся автоматически.") {
                             OutlinedTextField(value = fare, onValueChange = { fare = it }, label = { Text("Цена пассажира, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
                             OutlinedTextField(value = accrual, onValueChange = { accrual = it }, label = { Text("Начисление водителю до удержаний, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
                             OutlinedTextField(value = km, onValueChange = { km = it }, label = { Text("Пробег с подачей, км") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
@@ -246,6 +267,8 @@ class MainActivity : ComponentActivity() {
                                 colors = ButtonDefaults.buttonColors(containerColor = Accent)
                             ) { Text("Сохранить поездку", fontWeight = FontWeight.Bold) }
                             Text(message, style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+
                         }
 
                         SectionCard(title = "Экономика смены", subtitle = "Параметры расчёта сейчас заданы по твоим исходным оценкам.") {
@@ -321,8 +344,8 @@ private fun MiniMetric(label: String, value: String, modifier: Modifier = Modifi
 
 @androidx.compose.runtime.Composable
 private fun SectionCard(title: String, subtitle: String, content: @androidx.compose.runtime.Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(18.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
             content()
