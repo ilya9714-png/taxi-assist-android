@@ -81,6 +81,10 @@ jobs:
             sleep 5
             adb shell pidof ru.taxiassist
             adb exec-out screencap -p > emulator-screenshots/01-home-top.png
+            adb shell uiautomator dump /sdcard/window-top.xml
+            adb pull /sdcard/window-top.xml emulator-screenshots/window-top.xml
+            grep -q "TAXI ASSIST" emulator-screenshots/window-top.xml
+            grep -q "Автоматическое чтение заказов" emulator-screenshots/window-top.xml
             adb shell input swipe 540 1500 540 500 450
             sleep 2
             adb exec-out screencap -p > emulator-screenshots/02-home-middle.png
