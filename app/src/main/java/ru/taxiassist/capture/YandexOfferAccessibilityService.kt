@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -23,15 +24,25 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
-        if (event.packageName?.toString() != TARGET_PACKAGE) {
+        if (event?.packageName?.toString() != TARGET_PACKAGE) {
             hideOverlay()
             return
         }
-        val root = rootInActiveWindow ?: return
+
+        val root = rootInActiveWindow
+        if (root == null) {
+            hideOverlay()
+            return
+        }
+
         val texts = mutableListOf<String>()
-        collectText(root, texts)
-        val content = texts.distinct().joinToString(" · ").take(5000)
+        try {
+            collectText(root, texts)
+        } finally {
+            root.recycle()
+        }
+
+        val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH)
         val fare = extractFare(content)
         val message = when {
             content.isBlank() -> "TAXI ASSIST\nКарточка пока не распознана"
@@ -50,8 +61,10 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(out::add)
         node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(out::add)
         for (i in 0 until node.childCount) {
-            node.getChild(i)?.let { child ->
+            val child = node.getChild(i) ?: continue
+            try {
                 collectText(child, out)
+            } finally {
                 child.recycle()
             }
         }
@@ -59,8 +72,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     private fun extractFare(text: String): Double? {
         val patterns = listOf(
-            Regex("""(?i)(\d[\d\s ]*(?:[,.]\d{1,2})?)\s*(?:₽|руб(?:\.|лей|ля)?)"""),
-            Regex("""(?:₽|руб(?:\.|лей|ля)?)\s*(\d[\d\s ]*(?:[,.]\d{1,2})?)""", RegexOption.IGNORE_CASE)
+            Regex("""(?i)(\\d[\\d\\s ]*(?:[,.]\\d{1,2})?)\\s*(?:₽|руб(?:\\.|лей|ля)?)"""),
+            Regex("""(?:₽|руб(?:\\.|лей|ля)?)\\s*(\\d[\\d\\s ]*(?:[,.]\\d{1,2})?)""", RegexOption.IGNORE_CASE)
         )
         for (pattern in patterns) {
             val match = pattern.find(text) ?: continue
@@ -71,6 +84,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     }
 
     private fun showOverlay(message: String) {
+        if (!Settings.canDrawOverlays(this)) return
         val wm = windowManager ?: return
         var view = overlay
         if (view == null) {
@@ -99,22 +113,36 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             try {
                 wm.addView(view, params)
                 overlay = view
-            } catch (_: Exception) { return }
+            } catch (_: WindowManager.BadTokenException) {
+                return
+            } catch (_: SecurityException) {
+                return
+            }
         }
         view.text = message
     }
 
     private fun hideOverlay() {
         val view = overlay ?: return
-        try { windowManager?.removeView(view) } catch (_: Exception) { }
+        try {
+            windowManager?.removeView(view)
+        } catch (_: IllegalArgumentException) {
+            // The window may already have been removed by the system.
+        } catch (_: SecurityException) {
+            // Permission can be revoked while the service is active.
+        }
         overlay = null
     }
 
     override fun onInterrupt() = hideOverlay()
+
     override fun onDestroy() {
         hideOverlay()
         super.onDestroy()
     }
 
-    companion object { private const val TARGET_PACKAGE = "ru.yandex.taximeter" }
+    companion object {
+        private const val TARGET_PACKAGE = "ru.yandex.taximeter"
+        private const val MAX_CONTENT_LENGTH = 5000
+    }
 }
