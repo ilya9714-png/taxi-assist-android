@@ -52,10 +52,8 @@ class ManualRideFlowTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("5 записей · новые сверху").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("×1.0").assertExists()
-        composeRule.onNodeWithText("×1.3").assertExists()
-        composeRule.onNodeWithText("×1.7").assertExists()
-        composeRule.onNodeWithText("×1.1").assertExists()
-        composeRule.onNodeWithText("×2.0").assertExists()
+        listOf("×1.0", "×1.3", "×1.7", "×1.1", "×2.0").forEach { factor ->
+            composeRule.onNodeWithText(factor).performScrollTo().assertIsDisplayed()
+        }
     }
 }
