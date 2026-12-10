@@ -1,6 +1,9 @@
 package ru.taxiassist
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -140,6 +143,22 @@ class MainActivity : ComponentActivity() {
                             Surface(color = PaleGreen, shape = RoundedCornerShape(50)) {
                                 Text("MVP 0.3", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             }
+                        }
+
+                        SectionCard(title = "Автоматическое чтение заказов", subtitle = "Работает только в Яндекс Про. Нужны два разрешения Android.") {
+                            Button(
+                                onClick = {
+                                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)
+                            ) { Text("1. Разрешить плавающую плашку") }
+                            OutlinedButton(
+                                onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)
+                            ) { Text("2. Включить чтение TAXI ASSIST") }
+                            Text("В списке специальных возможностей выбери TAXI ASSIST и разреши службу. Сервис читает текст только из ru.yandex.taximeter; он не нажимает кнопки и не принимает заказы.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
 
                         Card(
