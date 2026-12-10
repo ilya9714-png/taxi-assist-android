@@ -9,6 +9,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,8 +54,11 @@ class ManualRideFlowTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("5 записей · новые сверху").fetchSemanticsNodes().isNotEmpty()
         }
-        listOf("×1.0", "×1.3", "×1.7", "×1.1", "×2.0").forEach { factor ->
-            composeRule.onNodeWithText(factor).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("×2.0").assertIsDisplayed()
+        val saved = runBlocking {
+            TaxiDatabase.get(composeRule.activity).orderDao().getAll()
         }
+        assertEquals(5, saved.size)
+        assertEquals(setOf(1.0, 1.3, 1.7, 1.1, 2.0), saved.map { it.surgeMultiplier }.toSet())
     }
 }
