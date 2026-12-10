@@ -30,6 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
+// Compact, stable dashboard layout with lightweight card-size transitions.
 private val Ink = Color(0xFF17243A)
 private val Muted = Color(0xFF7A8798)
 private val Accent = Color(0xFF167C65)
