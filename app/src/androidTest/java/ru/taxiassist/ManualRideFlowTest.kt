@@ -18,6 +18,13 @@ class ManualRideFlowTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private fun enter(label: String, value: String) {
+        val field = composeRule.onNodeWithText(label)
+        field.performScrollTo()
+        field.performTextClearance()
+        field.performTextInput(value)
+    }
+
     @Test
     fun savesFiveComfortPlusRidesAndShowsThemInJournal() {
         data class Ride(val fare: String, val km: String, val pickup: String, val factor: String, val minutes: String)
