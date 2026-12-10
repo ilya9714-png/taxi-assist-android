@@ -64,6 +64,8 @@ object TariffForecastEngine {
 data class ParsedOfferDetails(
     val pickupKm: Double? = null,
     val pickupMinutes: Int? = null,
+    val tripKm: Double? = null,
+    val tripMinutes: Int? = null,
     val tariff: TaxiTariff? = null,
     val surgeMultiplier: Double? = null,
     val destinationSurchargeRub: Double? = null,
@@ -79,6 +81,7 @@ object OfferDetailsParser {
     fun parse(text: String): ParsedOfferDetails {
         val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
         val pickup = Regex("""(?i)([0-9]+(?:[,.][0-9]+)?)\s*(км|м)\s*[·•]\s*([0-9]+)\s*мин""").find(normalized)
+        val trip = Regex("""(?i)(?:поездка|маршрут)\s*[:：]?\s*([0-9]+(?:[,.][0-9]+)?)\s*км\s*[·•]\s*([0-9]+)\s*мин""").find(normalized)
         val tariff = when {
             Regex("""(?i)\bкомфорт\s*\+""").containsMatchIn(normalized) -> TaxiTariff.COMFORT_PLUS
             Regex("""(?i)\bкомфорт\b""").containsMatchIn(normalized) -> TaxiTariff.COMFORT
@@ -94,6 +97,8 @@ object OfferDetailsParser {
         return ParsedOfferDetails(
             pickupKm = pickup?.let { match -> (number(match.groupValues[1]) ?: 0.0).let { if (match.groupValues[2].equals("м", true)) it / 1000.0 else it } },
             pickupMinutes = pickup?.groupValues?.get(3)?.toIntOrNull(),
+            tripKm = trip?.groupValues?.get(1)?.let(::number),
+            tripMinutes = trip?.groupValues?.get(2)?.toIntOrNull(),
             tariff = tariff,
             surgeMultiplier = multiplier,
             destinationSurchargeRub = destinationExtra,
