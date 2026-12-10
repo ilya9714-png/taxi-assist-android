@@ -69,9 +69,9 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     containerColor = Canvas,
                     bottomBar = {
-                        NavigationBar(containerColor = Color.White) {
+                        NavigationBar(containerColor = Color.White, tonalElevation = 5.dp) {
                             listOf("home" to "Главная", "journal" to "Журнал", "economy" to "Экономика", "settings" to "Настройки").forEach { (key, label) ->
-                                NavigationBarItem(selected = tab == key, onClick = { tab = key }, icon = { Text(when(key) { "home" -> "⌂"; "journal" -> "▤"; "economy" -> "₽"; else -> "⚙" }) }, label = { Text(label) })
+                                NavigationBarItem(selected = tab == key, onClick = { tab = key }, icon = { Text(when(key) { "home" -> "⌂"; "journal" -> "▤"; "economy" -> "₽"; else -> "⚙" }) }, label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, selectedTextColor = Accent, indicatorColor = PaleGreen, unselectedIconColor = Muted, unselectedTextColor = Muted))
                             }
                         }
                     }
