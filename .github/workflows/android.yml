@@ -108,19 +108,19 @@ jobs:
             adb exec-out screencap -p > emulator-screenshots/03-home-bottom.png
             # Capture every bottom-navigation destination, returning to the top before each shot.
             adb shell input swipe 540 450 540 1550 350
-            adb shell input tap 405 1740
+            adb shell input tap 405 1480
             sleep 2
             adb exec-out screencap -p > emulator-screenshots/04-journal.png
             adb shell uiautomator dump /sdcard/journal.xml
             adb pull /sdcard/journal.xml emulator-screenshots/journal.xml
             grep -q "Журнал поездок" emulator-screenshots/journal.xml
-            adb shell input tap 675 1740
+            adb shell input tap 675 1480
             sleep 2
             adb exec-out screencap -p > emulator-screenshots/05-economy.png
             adb shell uiautomator dump /sdcard/economy.xml
             adb pull /sdcard/economy.xml emulator-screenshots/economy.xml
             grep -q "Экономика смены" emulator-screenshots/economy.xml
-            adb shell input tap 945 1740
+            adb shell input tap 945 1480
             sleep 2
             adb exec-out screencap -p > emulator-screenshots/06-settings.png
             adb shell uiautomator dump /sdcard/settings.xml
