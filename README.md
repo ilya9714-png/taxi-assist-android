@@ -1,34 +1,38 @@
-# TAXI ASSIST — техническая основа
+# TAXI ASSIST — Android MVP
 
-Первая итерация: доменная модель заказа и отдельный финансовый движок. Это ещё не APK и не готовое Android-приложение.
+Private Android project for a driver-side taxi offer assistant.
 
-## Цели первой итерации
-- Хранить исходные данные карточки и жизненный цикл каждого предложения.
-- Различать пассажирскую цену, начисление водителю и чистую прибыль.
-- Не вычитать комиссию Яндекса/парка повторно, если она уже учтена в переданном начислении.
-- Сохранять неизвестные значения как `null`, а не подменять их нулями.
+## Current implementation
+- Kotlin + Jetpack Compose app shell.
+- Room/SQLite local order journal.
+- Manual order entry for passenger fare, driver accrual and vehicle kilometres.
+- Core order domain model and a separate financial calculation engine.
+- GitHub Actions workflow to build a debug APK and run unit tests.
 
-## Финансовая модель
-Движок принимает начисление водителю до явно перечисленных удержаний. Комиссии Яндекса, парка и налог задаются отдельными суммами в рублях. Это намеренно: процентные базы пока не подтверждены реальными отчётами.
+## Build
+The GitHub Actions workflow uses JDK 17 and Gradle 8.11.1:
+- `gradle assembleDebug`
+- `gradle testDebugUnitTest`
 
-Чистый результат заказа:
-`начисление − комиссия Яндекса − комиссия парка − налог − 4% пассажирской цены − топливо − доля фиксированных расходов`.
+The debug APK is uploaded as the `taxi-assist-debug-apk` workflow artifact when CI succeeds.
 
-Если в будущем выяснится, что переданное начисление уже после какого-либо удержания, соответствующее удержание нужно передавать нулём и отметить это в источнике данных. Нельзя одновременно использовать сумму «после комиссии» и ещё раз вычитать эту комиссию.
+## Financial model and assumptions
+The engine keeps passenger fare, driver accrual and each deduction separate. Commission and tax inputs are explicit RUB amounts because the deduction bases still need to be confirmed against a real park statement.
 
-Фиксированные расходы смены по текущим исходным данным: аренда 3 500 ₽ + парк 290 ₽ + страховка 440 ₽ = 4 230 ₽. Распределение на заказ пока равномерное: фиксированные расходы смены / плановое число заказов. Это временная управленческая модель, её можно заменить распределением по времени/километражу после сбора данных.
+Current shift fixed costs: rent 3,500 ₽ + park fixed fee 290 ₽ + insurance 440 ₽ = 4,230 ₽. The current MVP allocates these evenly across a planned order count. Fuel assumption: 1,700 ₽ / 300 km = 5.67 ₽/km. Destination-opening fee: 4% of passenger fare.
 
-Топливо: 1 700 ₽ / 300 км = 5,6667 ₽/км. В пробег заказа следует включать подачу и поездку, если именно так будет фиксироваться пробег.
+Do not subtract a deduction twice. If driver accrual is already net of a particular deduction, pass zero for that deduction and record the source semantics.
 
-## Статус
-- [x] Доменная модель заказа и статусов.
-- [x] Финансовый расчёт с раздельными удержаниями.
-- [x] Базовые unit-тесты формул.
-- [ ] Android UI (Jetpack Compose).
-- [ ] Room/SQLite и журнал событий.
-- [ ] Захват экрана/OCR карточки.
-- [ ] Маршруты и прогноз пассажирской цены.
-- [ ] Сборка и проверка APK на Samsung Galaxy S21 FE (Android 16).
+## Not implemented yet
+- Automatic Yandex Pro screen capture and OCR.
+- Route distance/ETA provider.
+- Passenger fare prediction and calibrated confidence range.
+- Offer decision (take/skip) logic.
+- Shift analytics and export.
+- Tested APK on Samsung Galaxy S21 FE / Android 16.
 
-## Важные ограничения
-Никаких автоматических нажатий «принять/отклонить». Приложение только анализирует и показывает подсказку. Захват экрана требует явного разрешения Android; ручной ввод остаётся резервным режимом.
+## Safety and product boundaries
+The app is advisory only. It does not automatically accept or reject offers or simulate taps in Yandex Pro. Screen capture will require explicit Android permission. Manual entry remains the fallback if OCR is unavailable or incomplete.
+
+## Validation needed
+Before trusting profit estimates, compare the fields with a real park payout statement and confirm whether Yandex commission, park fee and tax are already reflected in the displayed driver accrual.
