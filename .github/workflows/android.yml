@@ -89,15 +89,16 @@ jobs:
             gradle assembleDebug testDebugUnitTest
             adb wait-for-device
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop ru.taxiassist
-            adb shell am start -W -n ru.taxiassist/.MainActivity
             mkdir -p emulator-screenshots
-            sleep 5
-            adb shell pidof ru.taxiassist
-            # Record a short walkthrough of the app on the Android emulator.
-            adb shell screenrecord --bit-rate 4000000 --time-limit 90 /sdcard/taxi-assist-demo.mp4 > emulator-screenshots/screenrecord.log 2>&1 &
+            # Record the real form-entry test as well as the final tab walkthrough.
+            adb shell screenrecord --bit-rate 4000000 --time-limit 180 /sdcard/taxi-assist-demo.mp4 > emulator-screenshots/screenrecord.log 2>&1 &
             RECORDER_PID=$!
             sleep 2
+            gradle connectedDebugAndroidTest
+            adb shell am force-stop ru.taxiassist
+            adb shell am start -W -n ru.taxiassist/.MainActivity
+            sleep 5
+            adb shell pidof ru.taxiassist
             adb exec-out screencap -p > emulator-screenshots/01-home-top.png
             adb shell uiautomator dump /sdcard/window-top.xml
             adb pull /sdcard/window-top.xml emulator-screenshots/window-top.xml
