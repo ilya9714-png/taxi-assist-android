@@ -63,7 +63,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - name: Enable KVM or configure TCG fallback
+      - name: Enable KVM acceleration when available
         run: |
           if [ -e /dev/kvm ]; then
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -73,8 +73,7 @@ jobs:
           if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
             echo "KVM is accessible; hardware acceleration will be used."
           else
-            echo "KVM is unavailable; enabling Android Emulator TCG fallback."
-            echo "ANDROID_I_WANT_TCG=yes" >> "$GITHUB_ENV"
+            echo "KVM is unavailable; leaving emulator acceleration defaults unchanged."
           fi
       - name: Boot Android emulator, install app and capture screens
         uses: reactivecircus/android-emulator-runner@v2
@@ -112,19 +111,19 @@ jobs:
             adb exec-out screencap -p > emulator-screenshots/03-home-bottom.png
             # Capture every bottom-navigation destination, returning to the top before each shot.
             adb shell input swipe 540 450 540 1550 350
-            adb shell input tap 405 1480
+            adb shell input tap 405 1740
             sleep 2
             adb exec-out screencap -p > emulator-screenshots/04-journal.png
             adb shell uiautomator dump /sdcard/journal.xml
             adb pull /sdcard/journal.xml emulator-screenshots/journal.xml
             grep -q "Журнал поездок" emulator-screenshots/journal.xml
-            adb shell input tap 675 1480
+            adb shell input tap 675 1740
             sleep 2
             adb exec-out screencap -p > emulator-screenshots/05-economy.png
             adb shell uiautomator dump /sdcard/economy.xml
             adb pull /sdcard/economy.xml emulator-screenshots/economy.xml
             grep -q "Экономика смены" emulator-screenshots/economy.xml
-            adb shell input tap 945 1480
+            adb shell input tap 945 1740
             sleep 2
             adb exec-out screencap -p > emulator-screenshots/06-settings.png
             adb shell uiautomator dump /sdcard/settings.xml
