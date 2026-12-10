@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [OrderEntity::class], version = 2, exportSchema = false)
+@Database(entities = [OrderEntity::class], version = 3, exportSchema = false)
 abstract class TaxiDatabase : RoomDatabase() {
     abstract fun orderDao(): OrderDao
 
@@ -20,6 +20,22 @@ abstract class TaxiDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE orders ADD COLUMN tariff TEXT")
+                db.execSQL("ALTER TABLE orders ADD COLUMN pickupAddress TEXT")
+                db.execSQL("ALTER TABLE orders ADD COLUMN destinationAddress TEXT")
+                db.execSQL("ALTER TABLE orders ADD COLUMN pickupLat REAL")
+                db.execSQL("ALTER TABLE orders ADD COLUMN pickupLon REAL")
+                db.execSQL("ALTER TABLE orders ADD COLUMN destinationLat REAL")
+                db.execSQL("ALTER TABLE orders ADD COLUMN destinationLon REAL")
+                db.execSQL("ALTER TABLE orders ADD COLUMN pickupKm REAL")
+                db.execSQL("ALTER TABLE orders ADD COLUMN pickupMinutes INTEGER")
+                db.execSQL("ALTER TABLE orders ADD COLUMN tripKm REAL")
+                db.execSQL("ALTER TABLE orders ADD COLUMN tripMinutes INTEGER")
+            }
+        }
+
         @Volatile private var INSTANCE: TaxiDatabase? = null
 
         fun get(context: Context): TaxiDatabase =
@@ -28,7 +44,7 @@ abstract class TaxiDatabase : RoomDatabase() {
                     context.applicationContext,
                     TaxiDatabase::class.java,
                     "taxi-assist.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }
