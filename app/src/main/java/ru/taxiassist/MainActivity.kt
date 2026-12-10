@@ -10,6 +10,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,7 +76,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { insets ->
-                    Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp).animateContentSize(tween(220)), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
                                 Text("TAXI ASSIST", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Ink)
@@ -80,7 +84,8 @@ class MainActivity : ComponentActivity() {
                             }
                             Surface(color = PaleGreen, shape = RoundedCornerShape(50)) { Text("SMART DRIVE", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Accent, fontWeight = FontWeight.Bold) }
                         }
-                        when (tab) {
+                        AnimatedContent(targetState = tab, transitionSpec = { (fadeIn(tween(200)) + slideInHorizontally(tween(200)) { it / 18 }) togetherWith (fadeOut(tween(130)) + slideOutHorizontally(tween(130)) { -it / 18 }) }, label = "tab-transition") { activeTab ->
+                        when (activeTab) {
                             "home" -> {
                                 SectionCard("Автоматическое чтение заказов", "Работает поверх Яндекс Про. Разреши два системных доступа.") {
                                     Button(onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, Modifier.fillMaxWidth()) { Text("Разрешить плавающую плашку") }
@@ -160,6 +165,7 @@ class MainActivity : ComponentActivity() {
                                 Button(onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, Modifier.fillMaxWidth()) { Text("Разрешение поверх других окон") }
                             }
                         }
+                        }
                     }
                 }
             }
@@ -168,18 +174,18 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun SectionCard(title:String, subtitle:String, content:@Composable ColumnScope.()->Unit) {
-    Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(24.dp), colors=CardDefaults.cardColors(containerColor=Color.White)) {
+    Card(Modifier.fillMaxWidth().animateContentSize(tween(180)), shape=RoundedCornerShape(24.dp), colors=CardDefaults.cardColors(containerColor=Color.White), elevation=CardDefaults.cardElevation(defaultElevation=1.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement=Arrangement.spacedBy(11.dp)) { Text(title, fontWeight=FontWeight.Bold, color=Ink); Text(subtitle, color=Muted, style=MaterialTheme.typography.bodySmall); content() }
     }
 }
 @Composable private fun MiniMetric(label:String,value:String,modifier:Modifier=Modifier) {
-    Card(modifier, shape=RoundedCornerShape(16.dp), colors=CardDefaults.cardColors(containerColor=Color.White)) { Column(Modifier.padding(12.dp)) { Text(value, fontWeight=FontWeight.ExtraBold, color=Ink); Text(label, color=Muted, style=MaterialTheme.typography.labelSmall) } }
+    Card(modifier, shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color.White), elevation=CardDefaults.cardElevation(defaultElevation=1.dp)) { Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(4.dp)) { Text(value, fontWeight=FontWeight.ExtraBold, color=Ink, maxLines=1); Text(label, color=Muted, style=MaterialTheme.typography.labelSmall, maxLines=2, minLines=2) } }
 }
 @Composable private fun CostLine(label:String,value:String) { Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) { Text(label,color=Muted); Text(value,color=Ink,fontWeight=FontWeight.SemiBold) } }
 @Composable private fun EmptyCard(text:String) { Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp)) { Text(text, Modifier.padding(16.dp), color=Muted) } }
 @Composable private fun OrderCard(order:OrderEntity,money:NumberFormat,onMap: (OrderEntity)->Unit) {
     Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=Color.White)) {
-        Column(Modifier.padding(15.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.padding(16.dp).animateContentSize(tween(180)), verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) {
                 Text(when(order.status) { "COMPLETED"->"Выполнен"; "OFFERED"->"Предложен"; "SKIPPED"->"Пропущен"; "CANCELLED"->"Отменён"; else->order.status }, fontWeight=FontWeight.Bold, color=Ink)
                 Text(SimpleDateFormat("dd.MM HH:mm",Locale("ru","RU")).format(order.createdAtMillis), color=Muted, style=MaterialTheme.typography.bodySmall)
