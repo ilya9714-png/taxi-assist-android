@@ -3,6 +3,8 @@ package ru.taxiassist
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -29,12 +31,12 @@ class ManualRideFlowTest {
 
         composeRule.onNodeWithText("Добавить поездку вручную").performScrollTo().performClick()
         rides.forEach { ride ->
-            composeRule.onNodeWithText("Цена пассажира, ₽").performScrollTo().performTextInput(ride.fare)
-            composeRule.onNodeWithText("Пробег поездки, км").performScrollTo().performTextInput(ride.km)
-            composeRule.onNodeWithText("Подача, км").performScrollTo().performTextInput(ride.pickup)
-            composeRule.onNodeWithText("Коэффициент (уже учтён в цене)").performScrollTo().performTextInput(ride.factor)
-            composeRule.onNodeWithText("Комиссия Яндекса, %").performScrollTo().performTextInput("23")
-            composeRule.onNodeWithText("Время поездки, мин").performScrollTo().performTextInput(ride.minutes)
+            enter("Цена пассажира, ₽", ride.fare)
+            enter("Пробег поездки, км", ride.km)
+            enter("Подача, км", ride.pickup)
+            enter("Коэффициент (уже учтён в цене)", ride.factor)
+            enter("Комиссия Яндекса, %", "23")
+            enter("Время поездки, мин", ride.minutes)
             composeRule.onNodeWithText("Сохранить в журнал").performScrollTo().performClick()
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Скрыть форму").assertExists()
