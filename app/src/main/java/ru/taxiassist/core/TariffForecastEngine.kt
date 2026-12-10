@@ -99,7 +99,6 @@ object OfferDetailsParser {
                 val fraction = match.groupValues[2]
                 (whole + if (fraction.isNotEmpty()) ".$fraction" else "").toDoubleOrNull()
             }
-            }
         val pickupAddress = Regex("""(?i)(?:точка\s*а|откуда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
         val destinationAddress = Regex("""(?i)(?:точка\s*б|куда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
         return ParsedOfferDetails(
