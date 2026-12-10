@@ -1,6 +1,6 @@
 package ru.taxiassist
 
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -46,7 +46,7 @@ class ManualRideFlowTest {
             enter("Время поездки, мин", ride.minutes)
             composeRule.onNodeWithText("Сохранить в журнал").performScrollTo().performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("Скрыть форму").assertExists()
+            composeRule.onNodeWithText("Скрыть форму").assertIsDisplayed()
         }
 
         composeRule.onNodeWithText("Журнал").performClick()
