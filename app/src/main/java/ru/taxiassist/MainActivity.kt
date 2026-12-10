@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                                 Card(colors = CardDefaults.cardColors(containerColor = Ink), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("ТВОЙ РЕЗУЛЬТАТ СЕГОДНЯ", color = Color(0xFFB8C7D8), style = MaterialTheme.typography.labelMedium)
-                                        AnimatedContent(net, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "profit") { Text("${money.format(it)} ₽", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold) }
+                                        Text("${money.format(net)} ₽", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
                                         Text("${today.size} выполненных поездок", color = Color.White)
                                     }
                                 }
