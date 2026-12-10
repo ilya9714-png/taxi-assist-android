@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +54,7 @@ private val Accent = Color(0xFF176B58)
 private val Canvas = Color(0xFFF3F6F8)
 private val PaleGreen = Color(0xFFE5F2ED)
 
+@OptIn(ExperimentalLayoutApi::class)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -298,7 +301,7 @@ private fun MiniMetric(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @androidx.compose.runtime.Composable
-private fun SectionCard(title: String, subtitle: String, content: @androidx.compose.runtime.Composable Column.() -> Unit) {
+private fun SectionCard(title: String, subtitle: String, content: @androidx.compose.runtime.Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
