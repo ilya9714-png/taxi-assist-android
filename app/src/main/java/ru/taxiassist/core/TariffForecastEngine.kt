@@ -80,27 +80,27 @@ object OfferDetailsParser {
 
     fun parse(text: String): ParsedOfferDetails {
         val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
-        val pickup = Regex("""(?i)([0-9]+(?:[,.][0-9]+)?)\s*(км|м)\s*[·•]\s*([0-9]+)\s*мин""").find(normalized)
-        val trip = Regex("""(?i)(?:поездка|маршрут)\s*[:：]?\s*([0-9]+(?:[,.][0-9]+)?)\s*км\s*[·•]\s*([0-9]+)\s*мин""").find(normalized)
+        val pickup = Regex("""(?iu)([0-9]+(?:[,.][0-9]+)?)\s*(км|м)\s*[·•]\s*([0-9]+)\s*мин""").find(normalized)
+        val trip = Regex("""(?iu)(?:поездка|маршрут)\s*[:：]?\s*([0-9]+(?:[,.][0-9]+)?)\s*км\s*[·•]\s*([0-9]+)\s*мин""").find(normalized)
         val tariff = when {
-            Regex("""(?i)\bкомфорт\s*\+""").containsMatchIn(normalized) -> TaxiTariff.COMFORT_PLUS
-            Regex("""(?i)\bкомфорт\b""").containsMatchIn(normalized) -> TaxiTariff.COMFORT
-            Regex("""(?i)\bэко(?:ном)?\b""").containsMatchIn(normalized) -> TaxiTariff.ECONOMY
+            Regex("""(?iu)\bкомфорт\s*\+""").containsMatchIn(normalized) -> TaxiTariff.COMFORT_PLUS
+            Regex("""(?iu)\bкомфорт\b""").containsMatchIn(normalized) -> TaxiTariff.COMFORT
+            Regex("""(?iu)\bэко(?:ном)?\b""").containsMatchIn(normalized) -> TaxiTariff.ECONOMY
             else -> null
         }
-        val multiplier = Regex("""(?i)(?:×|x)\s*([0-9]+(?:[,.][0-9]+)?)""").find(normalized)?.groupValues?.get(1)?.let(::number)
-        val destinationExtra = Regex("""(?i)(?:кэф\s*в\s*точке\s*б|доплата\s*в\s*точке\s*б)\s*[:+]?\s*\+?\s*([0-9][0-9\s]*)\s*(?:₽|руб)?""")
+        val multiplier = Regex("""(?iu)(?:×|x)\s*([0-9]+(?:[,.][0-9]+)?)""").find(normalized)?.groupValues?.get(1)?.let(::number)
+        val destinationExtra = Regex("""(?iu)(?:кэф\s*в\s*точке\s*б|доплата\s*в\s*точке\s*б)\s*[:+]?\s*\+?\s*([0-9][0-9\s]*)\s*(?:₽|руб)?""")
             .find(normalized)?.groupValues?.get(1)?.let(::number)
         // Do not mistake a destination surcharge (e.g. "+540 ₽") for the order fare.
         // Accept an amount only when it is explicitly tied to a price label.
-        val fare = Regex("""(?i)(?:цена\s*(?:факт|заказа)?|стоимость\s*(?:заказа|поездки)?)\s*[:：]?\s*([0-9][0-9\s]*)(?:[,.]([0-9]{1,2}))?\s*(?:₽|руб(?:лей|ля)?|р\b)""")
+        val fare = Regex("""(?iu)(?:цена\s*(?:факт|заказа)?|стоимость\s*(?:заказа|поездки)?)\s*[:：]?\s*([0-9][0-9\s]*)(?:[,.]([0-9]{1,2}))?\s*(?:₽|руб(?:лей|ля)?|р\b)""")
             .find(normalized)?.let { match ->
                 val whole = match.groupValues[1].filterNot { it.isWhitespace() }
                 val fraction = match.groupValues[2]
                 (whole + if (fraction.isNotEmpty()) ".$fraction" else "").toDoubleOrNull()
             }
-        val pickupAddress = Regex("""(?i)(?:точка\s*а|откуда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
-        val destinationAddress = Regex("""(?i)(?:точка\s*б|куда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
+        val pickupAddress = Regex("""(?iu)(?:точка\s*а|откуда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
+        val destinationAddress = Regex("""(?iu)(?:точка\s*б|куда)\s*[:：]?\s*([^\n·]+)""").find(normalized)?.groupValues?.get(1)?.trim()
         return ParsedOfferDetails(
             pickupKm = pickup?.let { match -> (number(match.groupValues[1]) ?: 0.0).let { if (match.groupValues[2].equals("м", true)) it / 1000.0 else it } },
             pickupMinutes = pickup?.groupValues?.get(3)?.toIntOrNull(),
