@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [OrderEntity::class], version = 3, exportSchema = false)
+@Database(entities = [OrderEntity::class], version = 4, exportSchema = false)
 abstract class TaxiDatabase : RoomDatabase() {
     abstract fun orderDao(): OrderDao
 
@@ -36,6 +36,12 @@ abstract class TaxiDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE orders ADD COLUMN surgeMultiplier REAL NOT NULL DEFAULT 1.0")
+            }
+        }
+
         @Volatile private var INSTANCE: TaxiDatabase? = null
 
         fun get(context: Context): TaxiDatabase =
@@ -44,7 +50,7 @@ abstract class TaxiDatabase : RoomDatabase() {
                     context.applicationContext,
                     TaxiDatabase::class.java,
                     "taxi-assist.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }
