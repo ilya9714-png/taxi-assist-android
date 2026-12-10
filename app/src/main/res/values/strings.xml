@@ -1,0 +1,3 @@
+<resources>
+    <string name="accessibility_service_description">Считывает текст карточки заказа только в Яндекс Про и показывает плашку TAXI ASSIST поверх приложения.</string>
+</resources>
