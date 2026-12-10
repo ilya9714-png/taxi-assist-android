@@ -197,11 +197,11 @@ class MainActivity : ComponentActivity() {
         }
         if (form) SoftCard {
             Text("Новая поездка · Комфорт+", color = Ink, style = MaterialTheme.typography.titleMedium)
-            Text("Комиссия Яндекса редактируется: фактическая ставка зависит от условий заказа и отчёта Яндекс Про.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Цена вводится фактическая. Коэффициент сохраняется для анализа и повторно цену не умножает. Комиссия Яндекса редактируется: сверяй её с отчётом Яндекс Про.", color = Muted, style = MaterialTheme.typography.bodySmall)
             Field("Цена пассажира, ₽", fare, setFare, KeyboardType.Decimal)
             Field("Пробег поездки, км", km, setKm, KeyboardType.Decimal)
             Field("Подача, км", pickupKm, setPickupKm, KeyboardType.Decimal)
-            Field("Коэффициент (1–5)", factor, setFactor, KeyboardType.Decimal)
+            Field("Коэффициент (уже учтён в цене)", factor, setFactor, KeyboardType.Decimal)
             Field("Комиссия Яндекса, %", commission, setCommission, KeyboardType.Decimal)
             Field("Время поездки, мин", minutes, setMinutes, KeyboardType.Number)
             Field("Откуда", from, setFrom)
@@ -274,6 +274,7 @@ class MainActivity : ComponentActivity() {
         SoftCard {
             EconLine("Выручка", revenue, Orange, money)
             EconLine("Комиссия Яндекса", commission, Yellow, money)
+            EconLine("Открытие точки Б · 4%", revenue * 0.04, Orange, money)
             EconLine("Налог · модель 6%", tax, Violet, money)
             EconLine("Топливо · оценка", fuel, Blue, money)
             EconLine("Фиксированные расходы", fixed, Muted, money)
