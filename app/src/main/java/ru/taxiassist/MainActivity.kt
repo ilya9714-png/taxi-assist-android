@@ -318,8 +318,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = Shadow.copy(alpha = .24f), spotColor = Shadow.copy(alpha = .3f)),
+@Composable private fun SoftCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = Shadow.copy(alpha = .24f), spotColor = Shadow.copy(alpha = .3f)),
         shape = RoundedCornerShape(24.dp), color = CardWhite) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
@@ -335,7 +335,7 @@ class MainActivity : ComponentActivity() {
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Orange, unfocusedBorderColor = Color(0xFFDCE4F0)))
 }
 @Composable private fun Metric(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier) {
-    SoftCard {
+    SoftCard(modifier = modifier) {
         Icon(icon, null, tint = Orange)
         Text(value, color = Ink, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         Text(label, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
