@@ -10,5 +10,8 @@ data class OrderEntity(
     val passengerFareRub: Double?,
     val driverAccrualRub: Double?,
     val totalVehicleKm: Double?,
-    val status: String = "COMPLETED"
+    val status: String = "COMPLETED",
+    val yandexCommissionRub: Double = 0.0,
+    val parkCommissionRub: Double = 0.0,
+    val taxRub: Double = 0.0
 )
