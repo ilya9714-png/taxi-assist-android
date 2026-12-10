@@ -13,6 +13,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -104,7 +106,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }) { padding ->
-                    AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { page ->
+                    AnimatedContent(tab, modifier = Modifier.padding(padding), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { page ->
                         when (page) {
                             "home" -> HomePage(today, orders.size, net, money, form, { form = !form },
                                 fare, { fare = it }, km, { km = it }, pickupKm, { pickupKm = it },
@@ -158,7 +160,7 @@ class MainActivity : ComponentActivity() {
     to: String, setTo: (String) -> Unit, feedback: String, save: () -> Unit, journal: () -> Unit
 ) {
     val revenue = today.sumOf { it.passengerFareRub ?: 0.0 }
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 8.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
