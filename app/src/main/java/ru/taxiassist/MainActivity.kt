@@ -6,12 +6,6 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
@@ -84,8 +78,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Surface(color = PaleGreen, shape = RoundedCornerShape(50)) { Text("SMART DRIVE", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Accent, fontWeight = FontWeight.Bold) }
                         }
-                        AnimatedContent(targetState = tab, transitionSpec = { (fadeIn(tween(200)) + slideInHorizontally(tween(200)) { it / 18 }) togetherWith (fadeOut(tween(130)) + slideOutHorizontally(tween(130)) { -it / 18 }) }, label = "tab-transition") { activeTab ->
-                        when (activeTab) {
+                        when (tab) {
                             "home" -> {
                                 SectionCard("Автоматическое чтение заказов", "Работает поверх Яндекс Про. Разреши два системных доступа.") {
                                     Button(onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, Modifier.fillMaxWidth()) { Text("Разрешить плавающую плашку") }
@@ -163,7 +156,6 @@ class MainActivity : ComponentActivity() {
                                 Text("Версия приложения: 0.5.0", color = Ink)
                                 Button(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth()) { Text("Настройки специальных возможностей") }
                                 Button(onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, Modifier.fillMaxWidth()) { Text("Разрешение поверх других окон") }
-                            }
                         }
                         }
                     }
