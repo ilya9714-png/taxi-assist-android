@@ -10,14 +10,29 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import ru.taxiassist.core.OfferFareParser
+import ru.taxiassist.data.OrderEntity
+import ru.taxiassist.data.TaxiDatabase
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Reads visible accessibility text only from Yandex Pro. No screenshots, taps or network transmission. */
+/**
+ * Reads visible accessibility text only from Yandex Pro.
+ * Automatically journals detected offer fares. It never takes screenshots,
+ * presses buttons, accepts trips, or sends captured data over the network.
+ */
 class YandexOfferAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var overlay: TextView? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val database by lazy { TaxiDatabase.get(applicationContext) }
+    private var lastSeenFare: Double? = null
+    private var lastSeenAtMillis: Long = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -45,17 +60,41 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
         val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH)
         val fare = OfferFareParser.extractFare(content)
+        if (fare != null) recordOfferFare(fare)
+
         val message = when {
             content.isBlank() -> "TAXI ASSIST\nКарточка пока не распознана"
             fare != null -> {
                 val formatted = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
                     maximumFractionDigits = 0
                 }.format(fare)
-                "TAXI ASSIST  •  ЯНДЕКС ПРО\nЦена в карточке: $formatted ₽\nЧистый доход: маршрут не распознан\nПрогноз модели: собираем данные"
+                "TAXI ASSIST  •  ЯНДЕКС ПРО\nЦена предложения: $formatted ₽\nЗаказ записан автоматически"
             }
             else -> "TAXI ASSIST  •  ЯНДЕКС ПРО\nКарточка обнаружена\nЦена не распознана"
         }
         showOverlay(message)
+    }
+
+    private fun recordOfferFare(fare: Double) {
+        val now = System.currentTimeMillis()
+        if (lastSeenFare == fare && now - lastSeenAtMillis < OFFER_DEBOUNCE_MS) return
+        lastSeenFare = fare
+        lastSeenAtMillis = now
+
+        serviceScope.launch {
+            val since = now - DUPLICATE_WINDOW_MS
+            if (database.orderDao().countRecentMatchingOffers(fare, since) == 0) {
+                database.orderDao().insert(
+                    OrderEntity(
+                        passengerFareRub = fare,
+                        driverAccrualRub = null,
+                        totalVehicleKm = null,
+                        createdAtMillis = now,
+                        status = "OFFERED"
+                    )
+                )
+            }
+        }
     }
 
     private fun collectText(node: AccessibilityNodeInfo, out: MutableList<String>) {
@@ -126,11 +165,14 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         hideOverlay()
+        serviceScope.cancel()
         super.onDestroy()
     }
 
     companion object {
         private const val TARGET_PACKAGE = "ru.yandex.taximeter"
         private const val MAX_CONTENT_LENGTH = 5000
+        private const val OFFER_DEBOUNCE_MS = 8_000L
+        private const val DUPLICATE_WINDOW_MS = 3 * 60 * 1000L
     }
 }
