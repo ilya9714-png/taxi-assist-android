@@ -1,6 +1,6 @@
 package ru.taxiassist
 
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsDisplayed\nimport androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -61,5 +61,16 @@ class ManualRideFlowTest {
         }
         assertEquals(5, saved.size)
         assertEquals(setOf(1.0, 1.3, 1.7, 1.1, 2.0), saved.map { it.surgeMultiplier }.toSet())
+
+        // The training lab is a separate data set and cannot save an order until point B is known.
+        composeRule.onNodeWithText("Главная").performClick()
+        composeRule.onNodeWithText("Тренажёр заказов · анализ скриншотов").performScrollTo().performClick()
+        composeRule.onNodeWithText("Тренажёр заказов").assertIsDisplayed()
+        composeRule.onNodeWithText("Точка Б · обязательно").assertIsDisplayed()
+        composeRule.onNodeWithText("Сохранить тестовый заказ").assertIsNotEnabled()
+        val trainingCount = runBlocking {
+            TaxiDatabase.get(composeRule.activity).trainingOrderDao().count()
+        }
+        assertEquals(0, trainingCount)
     }
 }
