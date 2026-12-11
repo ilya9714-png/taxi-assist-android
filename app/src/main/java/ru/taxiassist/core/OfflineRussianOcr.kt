@@ -26,7 +26,7 @@ object OfflineRussianOcr {
             ?: throw IllegalArgumentException("Не удалось открыть изображение")
         val api = TessBaseAPI()
         try {
-            check(api.init(tessDir.absolutePath, "rus", TessBaseAPI.OEM_LSTM_ONLY)) {
+            check(api.init(context.filesDir.absolutePath + File.separator, "rus", TessBaseAPI.OEM_LSTM_ONLY)) {
                 "Не удалось инициализировать офлайн-распознавание"
             }
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
