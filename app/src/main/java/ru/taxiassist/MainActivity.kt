@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(selected = tab == key, onClick = { tab = key },
                                 icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Orange, selectedTextColor = Orange,
-                                    indicatorColor = Color(0xFFFFE6D6), unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant))
+                                    indicatorColor = if (dark) Color(0xFF49301F) else Color(0xFFFFE6D6), unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant))
                         }
                     }
                 }) { padding ->
@@ -585,7 +585,7 @@ class MainActivity : ComponentActivity() {
 }
 @Composable private fun Setting(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, action: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, null, tint = Ink)
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface)
         Text(label, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         action()
     }
