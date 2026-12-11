@@ -116,11 +116,21 @@ class ManualRideFlowTest {
         composeRule.onNodeWithText("Закрыть").performClick()
 
         // Tariff dropdown changes the selected tariff and can be restored.
-        composeRule.onNodeWithText("Тариф: Комфорт+").performClick()
-        composeRule.onNodeWithText("Эконом").performClick()
+        composeRule.onNodeWithText("Тариф: Комфорт+").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Эконом").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Эконом").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Тариф: Эконом").assertIsDisplayed()
-        composeRule.onNodeWithText("Тариф: Эконом").performClick()
-        composeRule.onNodeWithText("Комфорт+").performClick()
+        composeRule.onNodeWithText("Тариф: Эконом").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Комфорт+").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Комфорт+").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Тариф: Комфорт+").assertIsDisplayed()
 
         // Run the real Russian OCR engine against a generated offer screenshot.
