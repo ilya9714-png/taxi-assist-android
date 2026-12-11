@@ -8,11 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContent\nimport androidx.compose.animation.EnterTransition\nimport androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -72,8 +72,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val db = TaxiDatabase.get(this)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Orange, onPrimary = Color.White, background = CanvasColor,
-                surface = CardWhite, onSurface = Ink, secondary = Yellow)) {
+            val prefs = remember { getSharedPreferences("taxi-assist-settings", MODE_PRIVATE) }
+            var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
+            MaterialTheme(colorScheme = if (dark) darkColorScheme(
+                primary = Orange, onPrimary = Color.White, background = Color(0xFF101826),
+                surface = Color(0xFF1B2738), onSurface = Color(0xFFEAF0FA),
+                onSurfaceVariant = Color(0xFFB7C3D4), outlineVariant = Color(0xFF3B4A60),
+                secondary = Yellow
+            ) else lightColorScheme(primary = Orange, onPrimary = Color.White, background = CanvasColor,
+                surface = CardWhite, onSurface = Ink, onSurfaceVariant = Muted, secondary = Yellow)) {
                 var tab by remember { mutableStateOf("home") }
                 val orders = remember { mutableStateListOf<OrderEntity>() }
                 val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 } }
@@ -101,8 +108,8 @@ class MainActivity : ComponentActivity() {
                     o.driverAccrualRub ?: 0.0, o.passengerFareRub ?: 0.0, o.yandexCommissionRub,
                     o.parkCommissionRub, o.taxRub, o.totalVehicleKm ?: 0.0, costs)).netProfitRub }
 
-                Scaffold(containerColor = CanvasColor, bottomBar = {
-                    NavigationBar(containerColor = CardWhite, tonalElevation = 0.dp,
+                Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
                         modifier = Modifier.shadow(16.dp, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))) {
                         val tabs = listOf(Triple("home", "Главная", Icons.Filled.Home),
                             Triple("journal", "Журнал", Icons.Filled.ReceiptLong),
@@ -116,10 +123,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }) { padding ->
-                    AnimatedContent(tab, modifier = Modifier.padding(padding), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { page ->
+                    AnimatedContent(tab, modifier = Modifier.padding(padding), transitionSpec = { if (animations) fadeIn() togetherWith fadeOut() else EnterTransition.None togetherWith ExitTransition.None }, label = "tab") { page ->
                         when (page) {
                             "home" -> HomePage(today, orders.size, net, money, form, { form = !form },
-                                fare, { fare = it }, km, { km = it }, pickupKm, { pickupKm = it },
+                                fare, { fare = it }, km, { km = it }, pickupKm, { pickupKm = it }, selectedTariff, { selectedTariff = it; prefs.edit().putString("tariff", it).apply() },
                                 factor, { factor = it }, commission, { commission = it }, minutes, { minutes = it },
                                 from, { from = it }, to, { to = it }, feedback, {
                                     fun n(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
@@ -136,14 +143,14 @@ class MainActivity : ComponentActivity() {
                                             db.orderDao().insert(OrderEntity(createdAtMillis = System.currentTimeMillis(),
                                                 passengerFareRub = f, driverAccrualRub = f, totalVehicleKm = d + p,
                                                 status = "COMPLETED", yandexCommissionRub = yandex, taxRub = tax,
-                                                tariff = "Комфорт+", pickupAddress = from.ifBlank { null },
+                                                tariff = selectedTariff, pickupAddress = from.ifBlank { null },
                                                 destinationAddress = to.ifBlank { null }, pickupKm = p, tripKm = d,
                                                 tripMinutes = mins?.toInt(), surgeMultiplier = mult))
                                             fare = ""; km = ""; pickupKm = "0"; factor = "1.0"; minutes = ""; from = ""; to = ""
                                             feedback = "Сохранено в журнал · коэффициент " + mult
                                         }
                                     }
-                                }, { tab = "journal" }, { tab = "training" })
+                                }, { tab = "journal" }, { tab = "training" }, { showNotifications = true })
                             "training" -> TrainingLabPage(this@MainActivity, db)
                             "journal" -> JournalPage(orders, money) { order ->
                                 val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=" +
@@ -151,12 +158,20 @@ class MainActivity : ComponentActivity() {
                                 startActivity(Intent(Intent.ACTION_VIEW, uri))
                             }
                             "economy" -> EconomyPage(today, net, money)
-                            else -> SettingsPage(notifications, { notifications = it }, animations, { animations = it }, dark, { dark = it },
+                            else -> SettingsPage(notifications, { notifications = it; prefs.edit().putBoolean("notifications", it).apply() },
+                                animations, { animations = it; prefs.edit().putBoolean("animations", it).apply() }, dark,
+                                { dark = it; prefs.edit().putBoolean("dark", it).apply() },
                                 { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                                 { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) })
                         }
                     }
                 }
+                if (showNotifications) AlertDialog(
+                    onDismissRequest = { showNotifications = false },
+                    title = { Text("Уведомления") },
+                    text = { Text(if (notifications) "Уведомления включены. Новых уведомлений пока нет." else "Уведомления отключены в настройках.") },
+                    confirmButton = { TextButton(onClick = { showNotifications = false }) { Text("Закрыть") } }
+                )
             }
         }
     }
@@ -165,10 +180,11 @@ class MainActivity : ComponentActivity() {
 @Composable private fun HomePage(
     today: List<OrderEntity>, total: Int, net: Double, money: NumberFormat,
     form: Boolean, toggle: () -> Unit, fare: String, setFare: (String) -> Unit,
-    km: String, setKm: (String) -> Unit, pickupKm: String, setPickupKm: (String) -> Unit,
+    km: String, setKm: (String) -> Unit, pickupKm: String, setPickupKm: (String) -> Unit, selectedTariff: String, setSelectedTariff: (String) -> Unit,
     factor: String, setFactor: (String) -> Unit, commission: String, setCommission: (String) -> Unit,
     minutes: String, setMinutes: (String) -> Unit, from: String, setFrom: (String) -> Unit,
-    to: String, setTo: (String) -> Unit, feedback: String, save: () -> Unit, journal: () -> Unit, openTraining: () -> Unit
+    to: String, setTo: (String) -> Unit, feedback: String, save: () -> Unit, journal: () -> Unit,
+    openTraining: () -> Unit, onNotifications: () -> Unit
 ) {
     val revenue = today.sumOf { it.passengerFareRub ?: 0.0 }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 18.dp),
@@ -176,9 +192,9 @@ class MainActivity : ComponentActivity() {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftIcon(Icons.Filled.LocalTaxi)
-                Column { Text("Taxi Assist", color = Ink, style = MaterialTheme.typography.titleLarge); Text("Помощник водителя", color = Muted, style = MaterialTheme.typography.labelSmall) }
+                Column { Text("Taxi Assist", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge); Text("Помощник водителя", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
             }
-            SoftIcon(Icons.Filled.NotificationsNone)
+            SoftIcon(Icons.Filled.NotificationsNone, onClick = onNotifications)
         }
         Text("Добрый день! 👋", color = Ink, style = MaterialTheme.typography.headlineMedium)
         OutlinedButton(onClick = openTraining, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Тренажёр заказов · анализ скриншотов") }
@@ -208,8 +224,17 @@ class MainActivity : ComponentActivity() {
             Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp)); Text(if (form) "Скрыть форму" else "Добавить поездку вручную")
         }
         if (form) SoftCard {
-            Text("Новая поездка · Комфорт+", color = Ink, style = MaterialTheme.typography.titleMedium)
-            Text("Цена вводится фактическая. Коэффициент сохраняется для анализа и повторно цену не умножает. Комиссия Яндекса редактируется: сверяй её с отчётом Яндекс Про.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Новая поездка · $selectedTariff", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
+            Text("Цена вводится фактическая. Коэффициент сохраняется для анализа и повторно цену не умножает. Комиссия Яндекса редактируется: сверяй её с отчётом Яндекс Про.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            var tariffMenu by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { tariffMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Тариф: $selectedTariff") }
+                DropdownMenu(expanded = tariffMenu, onDismissRequest = { tariffMenu = false }) {
+                    listOf("Эконом", "Комфорт", "Комфорт+").forEach { option ->
+                        DropdownMenuItem(text = { Text(option) }, onClick = { setSelectedTariff(option); tariffMenu = false })
+                    }
+                }
+            }
             Field("Цена пассажира, ₽", fare, setFare, KeyboardType.Decimal)
             Field("Пробег поездки, км", km, setKm, KeyboardType.Decimal)
             Field("Подача, км", pickupKm, setPickupKm, KeyboardType.Decimal)
@@ -332,7 +357,7 @@ class MainActivity : ComponentActivity() {
             Field("Коэффициент", factor, { factor = it }, KeyboardType.Decimal)
             Field("Цена заказа, ₽", fare, { fare = it }, KeyboardType.Decimal)
             Field("Комиссия Яндекса, %", commission, { commission = it }, KeyboardType.Decimal)
-            HorizontalDivider(color = Color(0xFFE5EBF4))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("Оценка чистого дохода: ${money.format(estimatedNet)} ₽", color = Ink, fontWeight = FontWeight.Bold)
             Text("Модель: комиссия Яндекса + налог 6% + точка Б 4% + топливо + 423 ₽ фиксированных расходов на заказ. Это оценка, не подтверждённое начисление.", color = Muted, style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
@@ -473,7 +498,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun SoftCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = Shadow.copy(alpha = .24f), spotColor = Shadow.copy(alpha = .3f)),
-        shape = RoundedCornerShape(24.dp), color = CardWhite) {
+        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
@@ -485,7 +510,7 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Field(label: String, value: String, onValue: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text) {
     OutlinedTextField(value, onValue, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard), shape = RoundedCornerShape(15.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Orange, unfocusedBorderColor = Color(0xFFDCE4F0)))
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Orange, unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant))
 }
 @Composable private fun Metric(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier) {
     SoftCard(modifier = modifier) {
