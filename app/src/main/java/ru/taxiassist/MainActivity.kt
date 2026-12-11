@@ -109,13 +109,15 @@ class MainActivity : ComponentActivity() {
                 var destinationFee by remember { mutableStateOf(prefs.getString("destinationFee", "4") ?: "4") }
                 var plannedOrders by remember { mutableStateOf(prefs.getString("plannedOrders", "10") ?: "10") }
                 val costs = remember(rent, park, insurance, fuelPrice, fuelConsumption, destinationFee, plannedOrders) {
+                    fun safeAmount(value: String, fallback: Double, maximum: Double = Double.MAX_VALUE): Double =
+                        (value.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() } ?: fallback).coerceIn(0.0, maximum)
                     ShiftCostSettings(
-                        rentRub = rent.toDoubleOrNull() ?: 3500.0,
-                        parkFixedRub = park.toDoubleOrNull() ?: 290.0,
-                        insuranceRub = insurance.toDoubleOrNull() ?: 440.0,
-                        fuelCostPerKmRub = (fuelPrice.toDoubleOrNull() ?: 65.0) * (fuelConsumption.toDoubleOrNull() ?: 8.72) / 100.0,
-                        destinationOpenFeeRate = (destinationFee.toDoubleOrNull() ?: 4.0) / 100.0,
-                        plannedOrdersPerShift = (plannedOrders.toIntOrNull() ?: 10).coerceAtLeast(1)
+                        rentRub = safeAmount(rent, 3500.0),
+                        parkFixedRub = safeAmount(park, 290.0),
+                        insuranceRub = safeAmount(insurance, 440.0),
+                        fuelCostPerKmRub = safeAmount(fuelPrice, 65.0) * safeAmount(fuelConsumption, 8.72) / 100.0,
+                        destinationOpenFeeRate = safeAmount(destinationFee, 4.0, 100.0) / 100.0,
+                        plannedOrdersPerShift = (plannedOrders.toIntOrNull() ?: 10).coerceIn(1, 1000)
                     )
                 }
 
@@ -150,11 +152,12 @@ class MainActivity : ComponentActivity() {
                                 factor, { factor = it }, commission, { commission = it; prefs.edit().putString("yandexCommission", it).apply() }, minutes, { minutes = it },
                                 from, { from = it }, to, { to = it }, feedback, {
                                     fun n(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
-                                    val f = n(fare); val d = n(km); val p = n(pickupKm) ?: 0.0
+                                    val f = n(fare); val d = n(km); val p = n(pickupKm) ?: Double.NaN
                                     val mult = n(factor); val pct = n(commission); val mins = n(minutes)
-                                    if (f == null || d == null || mult == null || pct == null || f <= 0 || d <= 0 ||
-                                        p < 0 || mult !in 1.0..5.0 || pct !in 0.0..100.0 ||
-                                        (minutes.isNotBlank() && (mins == null || mins < 0))) {
+                                    if (f == null || d == null || mult == null || pct == null ||
+                                        !f.isFinite() || !d.isFinite() || !p.isFinite() || !mult.isFinite() || !pct.isFinite() ||
+                                        f <= 0 || d <= 0 || p < 0 || mult !in 1.0..5.0 || pct !in 0.0..100.0 ||
+                                        (minutes.isNotBlank() && (mins == null || !mins.isFinite() || mins < 0))) {
                                         feedback = "Проверь цену, километры, коэффициент и комиссию."
                                     } else {
                                         val yandex = f * pct / 100.0
