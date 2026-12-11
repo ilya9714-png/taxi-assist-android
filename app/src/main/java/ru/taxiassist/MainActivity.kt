@@ -87,20 +87,37 @@ class MainActivity : ComponentActivity() {
                 var tab by remember { mutableStateOf("home") }
                 val orders = remember { mutableStateListOf<OrderEntity>() }
                 val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 } }
-                val costs = remember { ShiftCostSettings(3500.0, 290.0, 440.0, 1700.0 / 300.0, 0.04, 10) }
                 var form by remember { mutableStateOf(false) }
                 var fare by remember { mutableStateOf("") }
                 var km by remember { mutableStateOf("") }
                 var pickupKm by remember { mutableStateOf("0") }
                 var factor by remember { mutableStateOf("1.0") }
-                var commission by remember { mutableStateOf("23") }
+                var commission by remember { mutableStateOf(prefs.getString("yandexCommission", "23") ?: "23") }
                 var minutes by remember { mutableStateOf("") }
                 var from by remember { mutableStateOf("") }
                 var to by remember { mutableStateOf("") }
                 var feedback by remember { mutableStateOf("") }
-                var notifications by remember { mutableStateOf(true) }
-                var animations by remember { mutableStateOf(true) }
-                var dark by remember { mutableStateOf(false) }
+                var notifications by remember { mutableStateOf(prefs.getBoolean("notifications", true)) }
+                var animations by remember { mutableStateOf(prefs.getBoolean("animations", true)) }
+                var selectedTariff by remember { mutableStateOf(prefs.getString("tariff", "Комфорт+") ?: "Комфорт+") }
+                var showNotifications by remember { mutableStateOf(false) }
+                var rent by remember { mutableStateOf(prefs.getString("rent", "3500") ?: "3500") }
+                var park by remember { mutableStateOf(prefs.getString("park", "290") ?: "290") }
+                var insurance by remember { mutableStateOf(prefs.getString("insurance", "440") ?: "440") }
+                var fuelPrice by remember { mutableStateOf(prefs.getString("fuelPrice", "65") ?: "65") }
+                var fuelConsumption by remember { mutableStateOf(prefs.getString("fuelConsumption", "8.72") ?: "8.72") }
+                var destinationFee by remember { mutableStateOf(prefs.getString("destinationFee", "4") ?: "4") }
+                var plannedOrders by remember { mutableStateOf(prefs.getString("plannedOrders", "10") ?: "10") }
+                val costs = remember(rent, park, insurance, fuelPrice, fuelConsumption, destinationFee, plannedOrders) {
+                    ShiftCostSettings(
+                        rentRub = rent.toDoubleOrNull() ?: 3500.0,
+                        parkFixedRub = park.toDoubleOrNull() ?: 290.0,
+                        insuranceRub = insurance.toDoubleOrNull() ?: 440.0,
+                        fuelCostPerKmRub = (fuelPrice.toDoubleOrNull() ?: 65.0) * (fuelConsumption.toDoubleOrNull() ?: 8.72) / 100.0,
+                        destinationOpenFeeRate = (destinationFee.toDoubleOrNull() ?: 4.0) / 100.0,
+                        plannedOrdersPerShift = (plannedOrders.toIntOrNull() ?: 10).coerceAtLeast(1)
+                    )
+                }
 
                 LaunchedEffect(Unit) { db.orderDao().observeRecent().collect { rows -> orders.clear(); orders.addAll(rows) } }
                 val midnight = remember { Calendar.getInstance().apply {
@@ -122,7 +139,7 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(selected = tab == key, onClick = { tab = key },
                                 icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Orange, selectedTextColor = Orange,
-                                    indicatorColor = Color(0xFFFFE6D6), unselectedIconColor = Muted, unselectedTextColor = Muted))
+                                    indicatorColor = Color(0xFFFFE6D6), unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant))
                         }
                     }
                 }) { padding ->
@@ -130,7 +147,7 @@ class MainActivity : ComponentActivity() {
                         when (page) {
                             "home" -> HomePage(today, orders.size, net, money, form, { form = !form },
                                 fare, { fare = it }, km, { km = it }, pickupKm, { pickupKm = it }, selectedTariff, { selectedTariff = it; prefs.edit().putString("tariff", it).apply() },
-                                factor, { factor = it }, commission, { commission = it }, minutes, { minutes = it },
+                                factor, { factor = it }, commission, { commission = it; prefs.edit().putString("yandexCommission", it).apply() }, minutes, { minutes = it },
                                 from, { from = it }, to, { to = it }, feedback, {
                                     fun n(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
                                     val f = n(fare); val d = n(km); val p = n(pickupKm) ?: 0.0
@@ -160,12 +177,22 @@ class MainActivity : ComponentActivity() {
                                     Uri.encode(order.pickupAddress ?: "") + "&destination=" + Uri.encode(order.destinationAddress ?: ""))
                                 startActivity(Intent(Intent.ACTION_VIEW, uri))
                             }
-                            "economy" -> EconomyPage(today, net, money)
-                            else -> SettingsPage(notifications, { notifications = it; prefs.edit().putBoolean("notifications", it).apply() },
+                            "economy" -> EconomyPage(today, net, money, costs, selectedTariff, commission)
+                            else -> SettingsPage(
+                                notifications, { notifications = it; prefs.edit().putBoolean("notifications", it).apply() },
                                 animations, { animations = it; prefs.edit().putBoolean("animations", it).apply() }, dark,
                                 { dark = it; prefs.edit().putBoolean("dark", it).apply() },
+                                rent, { rent = it; prefs.edit().putString("rent", it).apply() },
+                                park, { park = it; prefs.edit().putString("park", it).apply() },
+                                insurance, { insurance = it; prefs.edit().putString("insurance", it).apply() },
+                                fuelPrice, { fuelPrice = it; prefs.edit().putString("fuelPrice", it).apply() },
+                                fuelConsumption, { fuelConsumption = it; prefs.edit().putString("fuelConsumption", it).apply() },
+                                destinationFee, { destinationFee = it; prefs.edit().putString("destinationFee", it).apply() },
+                                plannedOrders, { plannedOrders = it; prefs.edit().putString("plannedOrders", it).apply() },
+                                commission, { commission = it; prefs.edit().putString("yandexCommission", it).apply() },
                                 { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                                { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) })
+                                { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) }
+                            )
                         }
                     }
                 }
@@ -199,12 +226,12 @@ class MainActivity : ComponentActivity() {
             }
             SoftIcon(Icons.Filled.NotificationsNone, onClick = onNotifications)
         }
-        Text("Добрый день! 👋", color = Ink, style = MaterialTheme.typography.headlineMedium)
+        Text("Добрый день! 👋", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
         OutlinedButton(onClick = openTraining, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Тренажёр заказов · анализ скриншотов") }
         SoftCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Filled.DocumentScanner, null, tint = Orange, modifier = Modifier.size(28.dp))
-                Column(Modifier.weight(1f)) { Text("Автоматическое чтение заказов", color = Ink, fontWeight = FontWeight.SemiBold); Text("Яндекс Про", color = Muted, style = MaterialTheme.typography.bodySmall) }
+                Column(Modifier.weight(1f)) { Text("Автоматическое чтение заказов", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold); Text("Яндекс Про", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 Text("АКТИВНО", color = Green, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -251,14 +278,14 @@ class MainActivity : ComponentActivity() {
         }
         SoftCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Последние поездки", color = Ink, fontWeight = FontWeight.Bold)
+                Text("Последние поездки", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 TextButton(onClick = journal) { Text("Все", color = Orange) }
             }
             today.take(2).forEach { o -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text((o.tripKm ?: 0.0).toString() + " км · ×" + o.surgeMultiplier, color = Muted)
-                Text(money.format(o.passengerFareRub ?: 0.0) + " ₽", color = Ink, fontWeight = FontWeight.Bold)
+                Text((o.tripKm ?: 0.0).toString() + " км · ×" + o.surgeMultiplier, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(money.format(o.passengerFareRub ?: 0.0) + " ₽", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             } }
-            if (today.isEmpty()) Text("Добавленные поездки появятся здесь.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            if (today.isEmpty()) Text("Добавленные поездки появятся здесь.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -329,8 +356,8 @@ class MainActivity : ComponentActivity() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Тренажёр заказов", color = Ink, style = MaterialTheme.typography.headlineMedium)
-        Text("Отдельная тестовая база. Эти примеры не попадут в журнал реальных поездок и экономику смены.", color = Muted)
+        Text("Тренажёр заказов", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
+        Text("Отдельная тестовая база. Эти примеры не попадут в журнал реальных поездок и экономику смены.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         SoftCard {
             Button(onClick = { imagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
@@ -341,7 +368,7 @@ class MainActivity : ComponentActivity() {
             if (screenshotPath.isNotBlank()) Text("Изображение сохранено локально", color = Green, style = MaterialTheme.typography.labelSmall)
         }
         SoftCard {
-            Text("Проверь распознанные данные", color = Ink, fontWeight = FontWeight.Bold)
+            Text("Проверь распознанные данные", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             Field("Точка А", pickup, { pickup = it })
             Field("Точка Б · обязательно", destination, { destination = it })
             Box {
@@ -361,8 +388,8 @@ class MainActivity : ComponentActivity() {
             Field("Цена заказа, ₽", fare, { fare = it }, KeyboardType.Decimal)
             Field("Комиссия Яндекса, %", commission, { commission = it }, KeyboardType.Decimal)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text("Оценка чистого дохода: ${money.format(estimatedNet)} ₽", color = Ink, fontWeight = FontWeight.Bold)
-            Text("Модель: комиссия Яндекса + налог 6% + точка Б 4% + топливо + 423 ₽ фиксированных расходов на заказ. Это оценка, не подтверждённое начисление.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Оценка чистого дохода: ${money.format(estimatedNet)} ₽", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+            Text("Модель: комиссия Яндекса + налог 6% + точка Б 4% + топливо + 423 ₽ фиксированных расходов на заказ. Это оценка, не подтверждённое начисление.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
                 val minutesValue = minutes.toIntOrNull() ?: return@Button
                 scope.launch {
@@ -386,17 +413,17 @@ class MainActivity : ComponentActivity() {
             if (rawText.isNotBlank()) {
                 var showRaw by remember { mutableStateOf(false) }
                 TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Скрыть распознанный текст" else "Показать распознанный текст") }
-                if (showRaw) Text(rawText, color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (showRaw) Text(rawText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         SoftCard {
-            Text("История лаборатории · ${history.size}", color = Ink, fontWeight = FontWeight.Bold)
-            if (history.isEmpty()) Text("Сохранённых тестов пока нет.", color = Muted)
+            Text("История лаборатории · ${history.size}", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+            if (history.isEmpty()) Text("Сохранённых тестов пока нет.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             history.take(30).forEach { item ->
-                HorizontalDivider(color = Color(0xFFE5EBF4))
-                Text("${item.pickupAddress ?: "Точка А не указана"} → ${item.destinationAddress}", color = Ink, fontWeight = FontWeight.SemiBold)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("${item.pickupAddress ?: "Точка А не указана"} → ${item.destinationAddress}", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 Text("${item.tariff} · ${item.tripKm} км · ${money.format(item.passengerFareRub)} ₽ · оценка ${money.format(item.estimatedNetRub)} ₽",
-                    color = Muted, style = MaterialTheme.typography.bodySmall)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -405,21 +432,21 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun JournalPage(orders: List<OrderEntity>, money: NumberFormat, onMap: (OrderEntity) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 18.dp)) {
-        Text("Журнал поездок", color = Ink, style = MaterialTheme.typography.headlineMedium)
-        Text(orders.size.toString() + " записей · новые сверху", color = Muted)
+        Text("Журнал поездок", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
+        Text(orders.size.toString() + " записей · новые сверху", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(14.dp))
-        if (orders.isEmpty()) SoftCard { Text("Пока поездок нет", color = Ink); Text("Добавь поездку на главной странице.", color = Muted) }
+        if (orders.isEmpty()) SoftCard { Text("Пока поездок нет", color = MaterialTheme.colorScheme.onSurface); Text("Добавь поездку на главной странице.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(orders, key = { it.id }) { o ->
                 SoftCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SoftIcon(Icons.Filled.LocalTaxi)
-                            Column { Text(SimpleDateFormat("HH:mm", Locale("ru", "RU")).format(o.createdAtMillis), color = Ink, fontWeight = FontWeight.Bold); Text(o.tariff ?: "Комфорт+", color = Muted, style = MaterialTheme.typography.bodySmall) }
+                            Column { Text(SimpleDateFormat("HH:mm", Locale("ru", "RU")).format(o.createdAtMillis), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold); Text(o.tariff ?: "Комфорт+", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                         }
                         Text(money.format(o.passengerFareRub ?: 0.0) + " ₽", color = Green, fontWeight = FontWeight.Bold)
                     }
-                    HorizontalDivider(color = Color(0xFFE5EBF4))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Line("Маршрут", (o.pickupAddress ?: "Точка А") + " → " + (o.destinationAddress ?: "Точка Б"))
                     Line("Расстояние", (o.tripKm ?: o.totalVehicleKm ?: 0.0).toString() + " км · подача " + (o.pickupKm ?: 0.0) + " км")
                     Line("Коэффициент", "×" + o.surgeMultiplier)
@@ -432,70 +459,87 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun EconomyPage(orders: List<OrderEntity>, net: Double, money: NumberFormat) {
+@Composable private fun EconomyPage(orders: List<OrderEntity>, net: Double, money: NumberFormat,
+    costs: ShiftCostSettings, tariff: String, commissionPercent: String) {
     val revenue = orders.sumOf { it.passengerFareRub ?: 0.0 }
     val commission = orders.sumOf { it.yandexCommissionRub }
     val tax = orders.sumOf { it.taxRub }
-    val fuel = orders.sumOf { (it.totalVehicleKm ?: 0.0) * (1700.0 / 300.0) }
-    val fixed = if (orders.isEmpty()) 0.0 else 4230.0 / 10.0 * orders.size
+    val fuel = orders.sumOf { (it.totalVehicleKm ?: 0.0) * costs.fuelCostPerKmRub }
+    val fixed = orders.size * costs.fixedCostPerOrderRub
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Экономика смены", color = Ink, style = MaterialTheme.typography.headlineMedium)
-        Text("Выручка, удержания и расходы", color = Muted)
+        Text("Экономика смены", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
+        Text("Выручка, удержания и расходы", color = MaterialTheme.colorScheme.onSurfaceVariant)
         SoftCard {
-            Text("Итог за сегодня", color = Ink, fontWeight = FontWeight.Bold)
+            Text("Итог за сегодня", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Donut(Modifier.size(220.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(money.format(net) + " ₽", color = Ink, style = MaterialTheme.typography.headlineMedium)
-                    Text("Чистый доход", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(money.format(net) + " ₽", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
+                    Text("Чистый доход", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
         SoftCard {
             EconLine("Выручка", revenue, Orange, money)
             EconLine("Комиссия Яндекса", commission, Yellow, money)
-            EconLine("Открытие точки Б · 4%", revenue * 0.04, Orange, money)
+            EconLine("Открытие точки Б · ${money.format(costs.destinationOpenFeeRate * 100)}%", revenue * costs.destinationOpenFeeRate, Orange, money)
             EconLine("Налог · модель 6%", tax, Violet, money)
             EconLine("Топливо · оценка", fuel, Blue, money)
             EconLine("Фиксированные расходы", fixed, Muted, money)
-            HorizontalDivider(color = Color(0xFFE5EBF4))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Line("Чистый доход", money.format(net) + " ₽")
         }
         SoftCard {
-            Text("Параметры модели", color = Ink, fontWeight = FontWeight.Bold)
-            Line("Тариф", "Комфорт+")
-            Line("Комиссия Яндекса", "23% по умолчанию · редактируется")
+            Text("Параметры модели", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+            Line("Тариф по умолчанию", tariff)
+            Line("Комиссия Яндекса", "$commissionPercent% · редактируется")
             Line("Налог", "6% после комиссии")
-            Line("Топливо", "1 700 ₽ / 300 км")
-            Line("Аренда + парк + страховка", "4 230 ₽ / смена")
-            Line("Распределение", "на 10 заказов")
-            Line("Точка Б", "4% от цены пассажира")
-            Text("Расчётная модель, не оферта Яндекса. Сверяй удержания с отчётом парка.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Line("Топливо", "${money.format(costs.fuelCostPerKmRub)} ₽/км")
+            Line("Аренда + парк + страховка", "${money.format(costs.fixedShiftCostsRub)} ₽ / смена")
+            Line("Распределение", "на ${costs.plannedOrdersPerShift} заказов")
+            Line("Точка Б", "${money.format(costs.destinationOpenFeeRate * 100)}% от цены пассажира")
+            Text("Расчётная модель, не оферта Яндекса. Сверяй удержания с отчётом парка.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 @Composable private fun SettingsPage(notifications: Boolean, setNotifications: (Boolean) -> Unit,
     animations: Boolean, setAnimations: (Boolean) -> Unit, dark: Boolean, setDark: (Boolean) -> Unit,
+    rent: String, setRent: (String) -> Unit, park: String, setPark: (String) -> Unit,
+    insurance: String, setInsurance: (String) -> Unit, fuelPrice: String, setFuelPrice: (String) -> Unit,
+    fuelConsumption: String, setFuelConsumption: (String) -> Unit, destinationFee: String, setDestinationFee: (String) -> Unit,
+    plannedOrders: String, setPlannedOrders: (String) -> Unit, commission: String, setCommission: (String) -> Unit,
     accessibility: () -> Unit, overlay: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Настройки", color = Ink, style = MaterialTheme.typography.headlineMedium)
+        Text("Настройки", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
         SoftCard {
-            Text("Распознавание заказов", color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text("Распознавание заказов", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Setting(Icons.Filled.DocumentScanner, "Автоматическое чтение") { TextButton(onClick = accessibility) { Text("Открыть") } }
             Setting(Icons.Filled.FlashOn, "Плавающая плашка") { TextButton(onClick = overlay) { Text("Настроить") } }
             Setting(Icons.Filled.Accessibility, "Служба доступности") { TextButton(onClick = accessibility) { Text("Открыть") } }
         }
         SoftCard {
-            Text("Уведомления", color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text("Уведомления", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Setting(Icons.Filled.Notifications, "Уведомления") { Switch(notifications, setNotifications) }
         }
         SoftCard {
-            Text("Оформление", color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text("Расходы и удержания · сохраняются на устройстве", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Field("Аренда за смену, ₽", rent, setRent, KeyboardType.Decimal)
+            Field("Комиссия парка за смену, ₽", park, setPark, KeyboardType.Decimal)
+            Field("Страховка за смену, ₽", insurance, setInsurance, KeyboardType.Decimal)
+            Field("Цена 1 литра топлива, ₽", fuelPrice, setFuelPrice, KeyboardType.Decimal)
+            Field("Расход топлива, л/100 км", fuelConsumption, setFuelConsumption, KeyboardType.Decimal)
+            Field("Комиссия Яндекса, %", commission, setCommission, KeyboardType.Decimal)
+            Field("Открытие точки Б, %", destinationFee, setDestinationFee, KeyboardType.Decimal)
+            Field("Заказов на смену для распределения фиксированных расходов", plannedOrders, setPlannedOrders, KeyboardType.Number)
+            Text("Текущая стоимость топлива рассчитывается из цены литра и расхода автомобиля. Значения можно корректировать вручную.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        SoftCard {
+            Text("Оформление", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Setting(Icons.Filled.DarkMode, "Тёмная тема") { Switch(dark, setDark) }
             Setting(Icons.Filled.AutoAwesome, "Анимации") { Switch(animations, setAnimations) }
         }
-        SoftCard { Setting(Icons.Filled.Info, "О приложении") { Text("v0.6.0", color = Muted) }; Text("Taxi Assist · Помощник водителя Яндекс Про", color = Muted, style = MaterialTheme.typography.bodySmall) }
+        SoftCard { Setting(Icons.Filled.Info, "О приложении") { Text("v0.6.0", color = MaterialTheme.colorScheme.onSurfaceVariant) }; Text("Taxi Assist · Помощник водителя Яндекс Про", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -505,8 +549,9 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
-@Composable private fun SoftIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Surface(shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 7.dp) {
+@Composable private fun SoftIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: (() -> Unit)? = null) {
+    Surface(modifier = if (onClick == null) Modifier else Modifier.clickable { onClick() },
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 7.dp) {
         Icon(icon, null, tint = Orange, modifier = Modifier.padding(12.dp).size(23.dp))
     }
 }
@@ -518,27 +563,27 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Metric(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier) {
     SoftCard(modifier = modifier) {
         Icon(icon, null, tint = Orange)
-        Text(value, color = Ink, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Text(label, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+        Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 2)
     }
 }
 @Composable private fun Line(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-        Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(.42f))
-        Text(value, color = Ink, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(.58f))
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(.42f))
+        Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(.58f))
     }
 }
 @Composable private fun EconLine(label: String, value: Double, color: Color, money: NumberFormat) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(10.dp).background(color, CircleShape))
-        Text(label, color = Muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Text(money.format(value) + " ₽", color = Ink, fontWeight = FontWeight.SemiBold)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(money.format(value) + " ₽", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
     }
 }
 @Composable private fun Setting(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, action: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, null, tint = Ink)
-        Text(label, color = Ink, modifier = Modifier.weight(1f))
+        Text(label, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         action()
     }
 }
