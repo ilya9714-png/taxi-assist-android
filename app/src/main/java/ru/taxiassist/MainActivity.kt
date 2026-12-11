@@ -542,7 +542,7 @@ class MainActivity : ComponentActivity() {
             Setting(Icons.Filled.DarkMode, "Тёмная тема") { Switch(dark, setDark) }
             Setting(Icons.Filled.AutoAwesome, "Анимации") { Switch(animations, setAnimations) }
         }
-        SoftCard { Setting(Icons.Filled.Info, "О приложении") { Text("v0.6.0", color = MaterialTheme.colorScheme.onSurfaceVariant) }; Text("Taxi Assist · Помощник водителя Яндекс Про", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+        SoftCard { Setting(Icons.Filled.Info, "О приложении") { Text("v0.7.0", color = MaterialTheme.colorScheme.onSurfaceVariant) }; Text("Taxi Assist · Помощник водителя Яндекс Про", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -555,7 +555,7 @@ class MainActivity : ComponentActivity() {
 @Composable private fun SoftIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: (() -> Unit)? = null) {
     Surface(modifier = if (onClick == null) Modifier else Modifier.clickable { onClick() },
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 7.dp) {
-        Icon(icon, null, tint = Orange, modifier = Modifier.padding(12.dp).size(23.dp))
+        Icon(icon, if (onClick == null) null else "Открыть уведомления", tint = Orange, modifier = Modifier.padding(12.dp).size(23.dp))
     }
 }
 @Composable private fun Field(label: String, value: String, onValue: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text) {
