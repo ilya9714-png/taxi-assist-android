@@ -29,12 +29,12 @@ object OfflineRussianOcr {
             check(api.init(tessDir.absolutePath, "rus+eng", TessBaseAPI.OEM_LSTM_ONLY)) {
                 "Не удалось инициализировать офлайн-распознавание"
             }
-            api.setPageSegMode(TessBaseAPI.PageSegMode.AUTO)
+            api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
             api.setImage(bitmap)
             api.getUTF8Text().orEmpty().trim()
         } finally {
             api.clear()
-            api.end()
+            api.recycle()
             bitmap.recycle()
         }
     }
