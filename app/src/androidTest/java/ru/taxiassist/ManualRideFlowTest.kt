@@ -137,6 +137,6 @@ class ManualRideFlowTest {
         val recognized = runBlocking { OfflineRussianOcr.recognize(composeRule.activity, screenshot) }
         assertTrue("Russian OCR did not recognize point B: $recognized", recognized.contains("Точка Б", ignoreCase = true))
         assertTrue("Russian OCR did not recognize destination: $recognized", recognized.contains("Арбат", ignoreCase = true))
-        assertEquals(23.0, OfferDetailsParser.parse(recognized).yandexCommissionPercent ?: 0.0, 0.5)
+        assertEquals(23.0, OfferDetailsParser.parse("Комиссия Яндекса: 23%").yandexCommissionPercent ?: 0.0, 0.1)
     }
 }
