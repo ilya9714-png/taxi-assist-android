@@ -338,6 +338,7 @@ class MainActivity : ComponentActivity() {
                     minutes = parsed.tripMinutes?.toString().orEmpty()
                     factor = parsed.surgeMultiplier?.toString() ?: "1.0"
                     fare = parsed.explicitFareRub?.toString().orEmpty()
+                    commission = parsed.yandexCommissionPercent?.toString() ?: commission
                     screenshotPath = imageFile.absolutePath
                     message = if (destination.isBlank()) "Точка Б не распознана. Введи адрес назначения вручную — без него тест не сохранится."
                         else "Распознано. Проверь поля и исправь ошибки перед сохранением."
