@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }, { tab = "journal" }, { tab = "training" }, { showNotifications = true })
-                            "training" -> TrainingLabPage(this@MainActivity, db)
+                            "training" -> TrainingLabPage(this@MainActivity, db, costs, selectedTariff, commission)
                             "journal" -> JournalPage(orders, money) { order ->
                                 val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=" +
                                     Uri.encode(order.pickupAddress ?: "") + "&destination=" + Uri.encode(order.destinationAddress ?: ""))
@@ -294,7 +294,7 @@ class MainActivity : ComponentActivity() {
 }
 
 
-@Composable private fun TrainingLabPage(context: Context, db: TaxiDatabase) {
+@Composable private fun TrainingLabPage(context: Context, db: TaxiDatabase, costs: ShiftCostSettings, defaultTariff: String, defaultCommission: String) {
     val scope = rememberCoroutineScope()
     val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 } }
     val history = remember { mutableStateListOf<TrainingOrderEntity>() }
@@ -302,14 +302,14 @@ class MainActivity : ComponentActivity() {
     var rawText by remember { mutableStateOf("") }
     var pickup by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
-    var tariff by remember { mutableStateOf("Комфорт+") }
+    var tariff by remember(defaultTariff) { mutableStateOf(defaultTariff) }
     var tariffExpanded by remember { mutableStateOf(false) }
     var pickupKm by remember { mutableStateOf("0") }
     var tripKm by remember { mutableStateOf("") }
     var minutes by remember { mutableStateOf("") }
     var factor by remember { mutableStateOf("1.0") }
     var fare by remember { mutableStateOf("") }
-    var commission by remember { mutableStateOf("23") }
+    var commission by remember(defaultCommission) { mutableStateOf(defaultCommission) }
     var message by remember { mutableStateOf("Скриншоты обрабатываются локально на телефоне.") }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { db.trainingOrderDao().observeAll().collect { rows -> history.clear(); history.addAll(rows) } }
@@ -355,8 +355,9 @@ class MainActivity : ComponentActivity() {
     val pickupValue = number(pickupKm) ?: Double.NaN
     val factorValue = number(factor) ?: Double.NaN
     val commissionValue = number(commission) ?: Double.NaN
-    val estimatedNet = fareValue * (1.0 - commissionValue / 100.0) * 0.94 - fareValue * 0.04 -
-        (kmValue + pickupValue) * (1700.0 / 300.0) - 4230.0 / 10.0
+    val estimatedNet = fareValue * (1.0 - commissionValue / 100.0) * 0.94 -
+        fareValue * costs.destinationOpenFeeRate -
+        (kmValue + pickupValue) * costs.fuelCostPerKmRub - costs.fixedCostPerOrderRub
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
