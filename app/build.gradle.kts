@@ -27,6 +27,23 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
+val downloadRussianTessdata = tasks.register("downloadRussianTessdata") {
+    val target = layout.projectDirectory.file("src/main/assets/tessdata/rus.traineddata")
+    outputs.file(target)
+    doLast {
+        val file = target.asFile
+        if (!file.exists() || file.length() < 1_000_000L) {
+            file.parentFile.mkdirs()
+            val source = java.net.URL("https://github.com/tesseract-ocr/tessdata_fast/raw/refs/heads/main/rus.traineddata")
+            source.openStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+            check(file.length() > 1_000_000L) { "Russian Tesseract model download is incomplete" }
+        }
+    }
+}
+
+tasks.named("preBuild").configure { dependsOn(downloadRussianTessdata) }
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.03.00")
     implementation(composeBom)
@@ -37,7 +54,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")\n    implementation("cz.adaptech.tesseract4android:tesseract4android:4.7.0")
 
     implementation("androidx.room:room-runtime:2.7.1")
     implementation("androidx.room:room-ktx:2.7.1")
