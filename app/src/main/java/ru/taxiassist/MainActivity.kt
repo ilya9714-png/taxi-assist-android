@@ -5,7 +5,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent\nimport androidx.activity.compose.rememberLauncherForActivityResult\nimport androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,12 +37,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.withContext
-import ru.taxiassist.core.OfflineRussianOcr\nimport ru.taxiassist.core.OfferDetailsParser\nimport ru.taxiassist.core.FinancialEngine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ru.taxiassist.core.OfflineRussianOcr
+import ru.taxiassist.core.OfferDetailsParser
+import ru.taxiassist.core.FinancialEngine
 import ru.taxiassist.core.OrderFinancialInput
 import ru.taxiassist.core.ShiftCostSettings
 import ru.taxiassist.data.OrderEntity
-import ru.taxiassist.data.TaxiDatabase\nimport ru.taxiassist.data.TrainingOrderEntity\nimport android.content.Context\nimport java.io.File\nimport java.util.UUID
+import ru.taxiassist.data.TaxiDatabase
+import ru.taxiassist.data.TrainingOrderEntity
+import android.content.Context
+import java.io.File
+import java.util.UUID
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -133,7 +143,8 @@ class MainActivity : ComponentActivity() {
                                             feedback = "Сохранено в журнал · коэффициент " + mult
                                         }
                                     }
-                                }, { tab = "journal" })
+                                }, { tab = "journal" }, { tab = "training" })
+                            "training" -> TrainingLabPage(this@MainActivity, db)
                             "journal" -> JournalPage(orders, money) { order ->
                                 val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=" +
                                     Uri.encode(order.pickupAddress ?: "") + "&destination=" + Uri.encode(order.destinationAddress ?: ""))
@@ -169,7 +180,8 @@ class MainActivity : ComponentActivity() {
             }
             SoftIcon(Icons.Filled.NotificationsNone)
         }
-        Text("Добрый день! 👋", color = Ink, style = MaterialTheme.typography.headlineMedium)\n        OutlinedButton(onClick = openTraining, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Тренажёр заказов · анализ скриншотов") }
+        Text("Добрый день! 👋", color = Ink, style = MaterialTheme.typography.headlineMedium)
+        OutlinedButton(onClick = openTraining, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Тренажёр заказов · анализ скриншотов") }
         SoftCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Filled.DocumentScanner, null, tint = Orange, modifier = Modifier.size(28.dp))
@@ -361,7 +373,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-\n@Composable private fun JournalPage(orders: List<OrderEntity>, money: NumberFormat, onMap: (OrderEntity) -> Unit) {
+
+@Composable private fun JournalPage(orders: List<OrderEntity>, money: NumberFormat, onMap: (OrderEntity) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 18.dp)) {
         Text("Журнал поездок", color = Ink, style = MaterialTheme.typography.headlineMedium)
         Text(orders.size.toString() + " записей · новые сверху", color = Muted)
