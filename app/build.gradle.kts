@@ -44,7 +44,6 @@ val downloadRussianTessdata = tasks.register("downloadRussianTessdata") {
 }
 
 tasks.named("preBuild").configure { dependsOn(downloadRussianTessdata) }
-}
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.03.00")
