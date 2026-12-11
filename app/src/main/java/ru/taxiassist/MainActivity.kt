@@ -348,8 +348,9 @@ class MainActivity : ComponentActivity() {
                     ))
                     message = "Тестовый заказ сохранён в лаборатории."
                 }
-            }, enabled = screenshotPath.isNotBlank() && destination.isNotBlank() && fareValue > 0.0 &&
-                kmValue > 0.0 && pickupValue >= 0.0 && minutes.toIntOrNull() != null &&
+            }, enabled = screenshotPath.isNotBlank() && destination.isNotBlank() && fareValue.isFinite() && fareValue > 0.0 &&
+                kmValue.isFinite() && kmValue > 0.0 && pickupValue.isFinite() && pickupValue >= 0.0 &&
+                (minutes.toIntOrNull()?.let { it >= 0 } == true) &&
                 factorValue in 1.0..5.0 && commissionValue in 0.0..100.0,
                 modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
                 Text("Сохранить тестовый заказ")
