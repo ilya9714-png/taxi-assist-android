@@ -31,6 +31,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -525,7 +527,7 @@ class MainActivity : ComponentActivity() {
         }
         SoftCard {
             Text("Уведомления", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            Setting(Icons.Filled.Notifications, "Уведомления") { Switch(notifications, setNotifications) }
+            Setting(Icons.Filled.Notifications, "Уведомления") { Switch(notifications, setNotifications, modifier = Modifier.semantics { contentDescription = "Переключатель уведомлений" }) }
         }
         SoftCard {
             Text("Расходы и удержания · сохраняются на устройстве", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
@@ -541,8 +543,8 @@ class MainActivity : ComponentActivity() {
         }
         SoftCard {
             Text("Оформление", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            Setting(Icons.Filled.DarkMode, "Тёмная тема") { Switch(dark, setDark) }
-            Setting(Icons.Filled.AutoAwesome, "Анимации") { Switch(animations, setAnimations) }
+            Setting(Icons.Filled.DarkMode, "Тёмная тема") { Switch(dark, setDark, modifier = Modifier.semantics { contentDescription = "Переключатель тёмной темы" }) }
+            Setting(Icons.Filled.AutoAwesome, "Анимации") { Switch(animations, setAnimations, modifier = Modifier.semantics { contentDescription = "Переключатель анимаций" }) }
         }
         SoftCard { Setting(Icons.Filled.Info, "О приложении") { Text("v0.7.0", color = MaterialTheme.colorScheme.onSurfaceVariant) }; Text("Taxi Assist · Помощник водителя Яндекс Про", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
     }
