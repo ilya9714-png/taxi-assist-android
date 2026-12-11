@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -92,13 +91,18 @@ class ManualRideFlowTest {
         composeRule.onNodeWithText("Настройки").performClick()
         composeRule.onNodeWithText("Цена 1 литра топлива, ₽").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Тёмная тема").performScrollTo().assertIsDisplayed()
-        val switches = composeRule.onAllNodes(isToggleable())
-        switches[0].performClick()
-        switches[0].assertIsOff()
-        switches[1].performClick()
-        switches[1].assertIsOn()
-        switches[2].performClick()
-        switches[2].assertIsOff()
+        val notificationsSwitch = composeRule.onNodeWithContentDescription("Переключатель уведомлений")
+        val darkSwitch = composeRule.onNodeWithContentDescription("Переключатель тёмной темы")
+        val animationsSwitch = composeRule.onNodeWithContentDescription("Переключатель анимаций")
+        notificationsSwitch.assertIsOn()
+        notificationsSwitch.performClick()
+        notificationsSwitch.assertIsOff()
+        darkSwitch.assertIsOff()
+        darkSwitch.performClick()
+        darkSwitch.assertIsOn()
+        animationsSwitch.assertIsOn()
+        animationsSwitch.performClick()
+        animationsSwitch.assertIsOff()
 
         composeRule.onNodeWithText("Главная").performClick()
         composeRule.onNodeWithContentDescription("Открыть уведомления").performClick()
