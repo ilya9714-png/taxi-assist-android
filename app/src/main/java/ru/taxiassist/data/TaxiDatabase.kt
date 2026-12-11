@@ -9,7 +9,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(entities = [OrderEntity::class, TrainingOrderEntity::class], version = 5, exportSchema = false)
 abstract class TaxiDatabase : RoomDatabase() {
-    abstract fun orderDao(): OrderDao\n    abstract fun trainingOrderDao(): TrainingOrderDao
+    abstract fun orderDao(): OrderDao
+    abstract fun trainingOrderDao(): TrainingOrderDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
