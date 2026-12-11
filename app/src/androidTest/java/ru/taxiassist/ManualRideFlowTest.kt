@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import ru.taxiassist.core.OfflineRussianOcr
+import ru.taxiassist.core.OfferDetailsParser
 import ru.taxiassist.data.TaxiDatabase
 import org.junit.Rule
 import org.junit.Test
@@ -128,7 +129,8 @@ class ManualRideFlowTest {
             "Поездка 8.5 км",
             "Точка А: Москва, Тверская, 1",
             "Точка Б: Москва, улица Арбат, 10",
-            "Цена заказа: 950 рублей"
+            "Цена заказа: 950 рублей",
+            "Комиссия Яндекса: 23%"
         ).forEachIndexed { index, line -> canvas.drawText(line, 36f, 80f + index * 92f, paint) }
         val screenshot = File(composeRule.activity.cacheDir, "offline-ocr-test.png")
         FileOutputStream(screenshot).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -136,5 +138,6 @@ class ManualRideFlowTest {
         val recognized = runBlocking { OfflineRussianOcr.recognize(composeRule.activity, screenshot) }
         assertTrue("Russian OCR did not recognize point B: $recognized", recognized.contains("Точка Б", ignoreCase = true))
         assertTrue("Russian OCR did not recognize destination: $recognized", recognized.contains("Арбат", ignoreCase = true))
+        assertEquals(23.0, OfferDetailsParser.parse(recognized).yandexCommissionPercent ?: 0.0, 0.5)
     }
 }
