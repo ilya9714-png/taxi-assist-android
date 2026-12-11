@@ -71,7 +71,8 @@ data class ParsedOfferDetails(
     val destinationSurchargeRub: Double? = null,
     val pickupAddress: String? = null,
     val destinationAddress: String? = null,
-    val explicitFareRub: Double? = null
+    val explicitFareRub: Double? = null,
+    val yandexCommissionPercent: Double? = null
 )
 
 object OfferDetailsParser {
@@ -93,6 +94,8 @@ object OfferDetailsParser {
             .find(normalized)?.groupValues?.get(1)?.let(::number)
         // Do not mistake a destination surcharge (e.g. "+540 ₽") for the order fare.
         // Accept an amount only when it is explicitly tied to a price label.
+        val yandexCommission = Regex("""(?iu)(?:комиссия\s*(?:яндекса|яндекс\s*про)?|удержание\s*(?:яндекса|яндекс\s*про)?)\s*[:：]?\s*([0-9]+(?:[,.][0-9]+)?)\s*%""")
+            .find(normalized)?.groupValues?.get(1)?.let(::number)
         val fare = Regex("""(?iu)(?:цена\s*(?:факт|заказа)?|стоимость\s*(?:заказа|поездки)?)\s*[:：]?\s*([0-9][0-9\s]*)(?:[,.]([0-9]{1,2}))?\s*(?:₽|руб(?:лей|ля)?|р\b)""")
             .find(normalized)?.let { match ->
                 val whole = match.groupValues[1].filterNot { it.isWhitespace() }
@@ -111,7 +114,8 @@ object OfferDetailsParser {
             destinationSurchargeRub = destinationExtra,
             pickupAddress = pickupAddress,
             destinationAddress = destinationAddress,
-            explicitFareRub = fare
+            explicitFareRub = fare,
+            yandexCommissionPercent = yandexCommission
         )
     }
 }
