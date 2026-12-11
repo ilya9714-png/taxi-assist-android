@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
     km: String, setKm: (String) -> Unit, pickupKm: String, setPickupKm: (String) -> Unit,
     factor: String, setFactor: (String) -> Unit, commission: String, setCommission: (String) -> Unit,
     minutes: String, setMinutes: (String) -> Unit, from: String, setFrom: (String) -> Unit,
-    to: String, setTo: (String) -> Unit, feedback: String, save: () -> Unit, journal: () -> Unit
+    to: String, setTo: (String) -> Unit, feedback: String, save: () -> Unit, journal: () -> Unit, openTraining: () -> Unit
 ) {
     val revenue = today.sumOf { it.passengerFareRub ?: 0.0 }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 18.dp),
@@ -316,11 +316,11 @@ class MainActivity : ComponentActivity() {
             Text("Проверь распознанные данные", color = Ink, fontWeight = FontWeight.Bold)
             Field("Точка А", pickup, { pickup = it })
             Field("Точка Б · обязательно", destination, { destination = it })
-            ExposedDropdownMenuBox(expanded = tariffExpanded, onExpandedChange = { tariffExpanded = !tariffExpanded }) {
-                OutlinedTextField(value = tariff, onValueChange = {}, readOnly = true, label = { Text("Тариф") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = tariffExpanded) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth())
-                ExposedDropdownMenu(expanded = tariffExpanded, onDismissRequest = { tariffExpanded = false }) {
+            Box {
+                OutlinedButton(onClick = { tariffExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Тариф: $tariff")
+                }
+                DropdownMenu(expanded = tariffExpanded, onDismissRequest = { tariffExpanded = false }) {
                     listOf("Эконом", "Комфорт", "Комфорт+").forEach { item ->
                         DropdownMenuItem(text = { Text(item) }, onClick = { tariff = item; tariffExpanded = false })
                     }
