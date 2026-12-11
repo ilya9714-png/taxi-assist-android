@@ -1,7 +1,7 @@
 package ru.taxiassist
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotEnabled\nimport androidx.compose.ui.test.assertIsOn\nimport androidx.compose.ui.test.assertIsOff\nimport androidx.compose.ui.test.isToggleable\nimport androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -73,5 +73,31 @@ class ManualRideFlowTest {
             TaxiDatabase.get(composeRule.activity).trainingOrderDao().count()
         }
         assertEquals(0, trainingCount)
+
+        // Settings, persistent preferences, theme switch, and notification bell.
+        composeRule.onNodeWithText("Настройки").performClick()
+        composeRule.onNodeWithText("Цена 1 литра топлива, ₽").assertIsDisplayed()
+        composeRule.onNodeWithText("Тёмная тема").assertIsDisplayed()
+        val switches = composeRule.onAllNodes(isToggleable())
+        switches[0].performClick()
+        switches[0].assertIsOff()
+        switches[1].performClick()
+        switches[1].assertIsOn()
+        switches[2].performClick()
+        switches[2].assertIsOff()
+
+        composeRule.onNodeWithText("Главная").performClick()
+        composeRule.onNodeWithContentDescription("Открыть уведомления").performClick()
+        composeRule.onNodeWithText("Уведомления").assertIsDisplayed()
+        composeRule.onNodeWithText("Закрыть").performClick()
+
+        // Tariff dropdown changes the selected tariff and can be restored.
+        composeRule.onNodeWithText("Добавить поездку вручную").performScrollTo().performClick()
+        composeRule.onNodeWithText("Тариф: Комфорт+").performClick()
+        composeRule.onNodeWithText("Эконом").performClick()
+        composeRule.onNodeWithText("Тариф: Эконом").assertIsDisplayed()
+        composeRule.onNodeWithText("Тариф: Эконом").performClick()
+        composeRule.onNodeWithText("Комфорт+").performClick()
+        composeRule.onNodeWithText("Тариф: Комфорт+").assertIsDisplayed()
     }
 }
