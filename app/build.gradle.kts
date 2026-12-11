@@ -1,4 +1,5 @@
 import java.net.URL
+import java.net.HttpURLConnection
 
 plugins {
     id("com.android.application")
@@ -36,9 +37,37 @@ val downloadRussianTessdata = tasks.register("downloadRussianTessdata") {
         val file = target.asFile
         if (!file.exists() || file.length() < 1_000_000L) {
             file.parentFile.mkdirs()
-            val source = URL("https://github.com/tesseract-ocr/tessdata_fast/raw/refs/heads/main/rus.traineddata")
-            source.openStream().use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-            check(file.length() > 1_000_000L) { "Russian Tesseract model download is incomplete" }
+            val sources = listOf(
+                "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata",
+                "https://github.com/tesseract-ocr/tessdata_fast/raw/refs/heads/main/rus.traineddata"
+            )
+            var lastError: Exception? = null
+            var downloaded = false
+            for (attempt in 1..5) {
+                for (url in sources) {
+                    try {
+                        val connection = URL(url).openConnection() as HttpURLConnection
+                        connection.connectTimeout = 20_000
+                        connection.readTimeout = 60_000
+                        connection.setRequestProperty("User-Agent", "TaxiAssist-Android-Build")
+                        connection.instanceFollowRedirects = true
+                        connection.connect()
+                        connection.inputStream.use { input ->
+                            file.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        connection.disconnect()
+                        check(file.length() > 1_000_000L) { "Russian Tesseract model download is incomplete" }
+                        downloaded = true
+                        break
+                    } catch (error: Exception) {
+                        lastError = error
+                        file.delete()
+                    }
+                }
+                if (downloaded) break
+                Thread.sleep(attempt * 3_000L)
+            }
+            check(downloaded) { "Could not download Russian Tesseract model after retries: $lastError" }
         }
     }
 }
