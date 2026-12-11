@@ -293,10 +293,10 @@ class MainActivity : ComponentActivity() {
     fun number(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
     val fareValue = number(fare) ?: 0.0
     val kmValue = number(tripKm) ?: 0.0
-    val pickupValue = number(pickupKm) ?: 0.0
-    val factorValue = number(factor) ?: 1.0
-    val commissionValue = number(commission) ?: 23.0
-    val estimatedNet = fareValue * (1.0 - commissionValue / 100.0 - 0.06 - 0.04) -
+    val pickupValue = number(pickupKm) ?: Double.NaN
+    val factorValue = number(factor) ?: Double.NaN
+    val commissionValue = number(commission) ?: Double.NaN
+    val estimatedNet = fareValue * (1.0 - commissionValue / 100.0) * 0.94 - fareValue * 0.04 -
         (kmValue + pickupValue) * (1700.0 / 300.0) - 4230.0 / 10.0
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 22.dp),
@@ -336,7 +336,7 @@ class MainActivity : ComponentActivity() {
             Text("Оценка чистого дохода: ${money.format(estimatedNet)} ₽", color = Ink, fontWeight = FontWeight.Bold)
             Text("Модель: комиссия Яндекса + налог 6% + точка Б 4% + топливо + 423 ₽ фиксированных расходов на заказ. Это оценка, не подтверждённое начисление.", color = Muted, style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
-                val minutesValue = minutes.toIntOrNull() ?: 0
+                val minutesValue = minutes.toIntOrNull() ?: return@Button
                 scope.launch {
                     db.trainingOrderDao().insert(TrainingOrderEntity(
                         createdAtMillis = System.currentTimeMillis(), screenshotPath = screenshotPath,
