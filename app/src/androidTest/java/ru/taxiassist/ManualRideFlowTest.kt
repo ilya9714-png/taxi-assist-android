@@ -81,8 +81,8 @@ class ManualRideFlowTest {
 
         // Settings, persistent preferences, theme switch, and notification bell.
         composeRule.onNodeWithText("Настройки").performClick()
-        composeRule.onNodeWithText("Цена 1 литра топлива, ₽").assertIsDisplayed()
-        composeRule.onNodeWithText("Тёмная тема").assertIsDisplayed()
+        composeRule.onNodeWithText("Цена 1 литра топлива, ₽").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Тёмная тема").performScrollTo().assertIsDisplayed()
         val switches = composeRule.onAllNodes(isToggleable())
         switches[0].performClick()
         switches[0].assertIsOff()
@@ -97,7 +97,6 @@ class ManualRideFlowTest {
         composeRule.onNodeWithText("Закрыть").performClick()
 
         // Tariff dropdown changes the selected tariff and can be restored.
-        composeRule.onNodeWithText("Добавить поездку вручную").performScrollTo().performClick()
         composeRule.onNodeWithText("Тариф: Комфорт+").performClick()
         composeRule.onNodeWithText("Эконом").performClick()
         composeRule.onNodeWithText("Тариф: Эконом").assertIsDisplayed()
