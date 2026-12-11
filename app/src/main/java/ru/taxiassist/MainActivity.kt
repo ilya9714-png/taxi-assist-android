@@ -394,7 +394,7 @@ class MainActivity : ComponentActivity() {
             Field("Комиссия Яндекса, %", commission, { commission = it }, KeyboardType.Decimal)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("Оценка чистого дохода: ${money.format(estimatedNet)} ₽", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-            Text("Модель: комиссия Яндекса + налог 6% + точка Б 4% + топливо + 423 ₽ фиксированных расходов на заказ. Это оценка, не подтверждённое начисление.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text("Модель: комиссия Яндекса + налог 6% после комиссии + точка Б ${costs.destinationOpenFeeRate * 100}% + топливо по сохранённой цене литра + ${money.format(costs.fixedCostPerOrderRub)} ₽ фиксированных расходов на заказ. Это оценка, не подтверждённое начисление.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
                 val minutesValue = minutes.toIntOrNull() ?: return@Button
                 scope.launch {
