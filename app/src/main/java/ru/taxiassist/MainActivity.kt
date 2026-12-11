@@ -5,7 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
+import androidx.activity.compose.setContent\nimport androidx.activity.compose.rememberLauncherForActivityResult\nimport androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,12 +35,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import ru.taxiassist.core.FinancialEngine
+import kotlinx.coroutines.launch\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.withContext
+import ru.taxiassist.core.OfflineRussianOcr\nimport ru.taxiassist.core.OfferDetailsParser\nimport ru.taxiassist.core.FinancialEngine
 import ru.taxiassist.core.OrderFinancialInput
 import ru.taxiassist.core.ShiftCostSettings
 import ru.taxiassist.data.OrderEntity
-import ru.taxiassist.data.TaxiDatabase
+import ru.taxiassist.data.TaxiDatabase\nimport ru.taxiassist.data.TrainingOrderEntity\nimport android.content.Context\nimport java.io.File\nimport java.util.UUID
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
             }
             SoftIcon(Icons.Filled.NotificationsNone)
         }
-        Text("Добрый день! 👋", color = Ink, style = MaterialTheme.typography.headlineMedium)
+        Text("Добрый день! 👋", color = Ink, style = MaterialTheme.typography.headlineMedium)\n        OutlinedButton(onClick = openTraining, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Тренажёр заказов · анализ скриншотов") }
         SoftCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Filled.DocumentScanner, null, tint = Orange, modifier = Modifier.size(28.dp))
@@ -223,7 +223,145 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun JournalPage(orders: List<OrderEntity>, money: NumberFormat, onMap: (OrderEntity) -> Unit) {
+
+@Composable private fun TrainingLabPage(context: Context, db: TaxiDatabase) {
+    val scope = rememberCoroutineScope()
+    val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 } }
+    val history = remember { mutableStateListOf<TrainingOrderEntity>() }
+    var screenshotPath by remember { mutableStateOf("") }
+    var rawText by remember { mutableStateOf("") }
+    var pickup by remember { mutableStateOf("") }
+    var destination by remember { mutableStateOf("") }
+    var tariff by remember { mutableStateOf("Комфорт+") }
+    var tariffExpanded by remember { mutableStateOf(false) }
+    var pickupKm by remember { mutableStateOf("0") }
+    var tripKm by remember { mutableStateOf("") }
+    var minutes by remember { mutableStateOf("") }
+    var factor by remember { mutableStateOf("1.0") }
+    var fare by remember { mutableStateOf("") }
+    var commission by remember { mutableStateOf("23") }
+    var message by remember { mutableStateOf("Скриншоты обрабатываются локально на телефоне.") }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { db.trainingOrderDao().observeAll().collect { rows -> history.clear(); history.addAll(rows) } }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                message = "Распознаю изображение офлайн…"
+                try {
+                    val dir = File(context.filesDir, "training-screenshots").apply { mkdirs() }
+                    val imageFile = File(dir, "offer-${UUID.randomUUID()}.jpg")
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            imageFile.outputStream().use { output -> input.copyTo(output) }
+                        } ?: error("Не удалось прочитать изображение")
+                    }
+                    val text = OfflineRussianOcr.recognize(context, imageFile)
+                    val parsed = OfferDetailsParser.parse(text)
+                    rawText = text
+                    pickup = parsed.pickupAddress.orEmpty()
+                    destination = parsed.destinationAddress.orEmpty()
+                    tariff = parsed.tariff?.title ?: "Комфорт+"
+                    pickupKm = parsed.pickupKm?.toString() ?: "0"
+                    tripKm = parsed.tripKm?.toString().orEmpty()
+                    minutes = parsed.tripMinutes?.toString().orEmpty()
+                    factor = parsed.surgeMultiplier?.toString() ?: "1.0"
+                    fare = parsed.explicitFareRub?.toString().orEmpty()
+                    screenshotPath = imageFile.absolutePath
+                    message = if (destination.isBlank()) "Точка Б не распознана. Введи адрес назначения вручную — без него тест не сохранится."
+                        else "Распознано. Проверь поля и исправь ошибки перед сохранением."
+                } catch (e: Exception) {
+                    message = "Ошибка распознавания: ${e.message ?: "неизвестная ошибка"}"
+                } finally { busy = false }
+            }
+        }
+    }
+
+    fun number(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
+    val fareValue = number(fare) ?: 0.0
+    val kmValue = number(tripKm) ?: 0.0
+    val pickupValue = number(pickupKm) ?: 0.0
+    val factorValue = number(factor) ?: 1.0
+    val commissionValue = number(commission) ?: 23.0
+    val estimatedNet = fareValue * (1.0 - commissionValue / 100.0 - 0.06 - 0.04) -
+        (kmValue + pickupValue) * (1700.0 / 300.0) - 4230.0 / 10.0
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Тренажёр заказов", color = Ink, style = MaterialTheme.typography.headlineMedium)
+        Text("Отдельная тестовая база. Эти примеры не попадут в журнал реальных поездок и экономику смены.", color = Muted)
+        SoftCard {
+            Button(onClick = { imagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                Icon(Icons.Filled.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp))
+                Text(if (busy) "Распознавание…" else "Загрузить скриншот предложения")
+            }
+            Text(message, color = if (message.startsWith("Ошибка")) Orange else Muted, style = MaterialTheme.typography.bodySmall)
+            if (screenshotPath.isNotBlank()) Text("Изображение сохранено локально", color = Green, style = MaterialTheme.typography.labelSmall)
+        }
+        SoftCard {
+            Text("Проверь распознанные данные", color = Ink, fontWeight = FontWeight.Bold)
+            Field("Точка А", pickup, { pickup = it })
+            Field("Точка Б · обязательно", destination, { destination = it })
+            ExposedDropdownMenuBox(expanded = tariffExpanded, onExpandedChange = { tariffExpanded = !tariffExpanded }) {
+                OutlinedTextField(value = tariff, onValueChange = {}, readOnly = true, label = { Text("Тариф") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = tariffExpanded) },
+                    modifier = Modifier.menuAnchor().fillMaxWidth())
+                ExposedDropdownMenu(expanded = tariffExpanded, onDismissRequest = { tariffExpanded = false }) {
+                    listOf("Эконом", "Комфорт", "Комфорт+").forEach { item ->
+                        DropdownMenuItem(text = { Text(item) }, onClick = { tariff = item; tariffExpanded = false })
+                    }
+                }
+            }
+            Field("Пробег поездки, км", tripKm, { tripKm = it }, KeyboardType.Decimal)
+            Field("Подача, км", pickupKm, { pickupKm = it }, KeyboardType.Decimal)
+            Field("Время поездки, мин", minutes, { minutes = it }, KeyboardType.Number)
+            Field("Коэффициент", factor, { factor = it }, KeyboardType.Decimal)
+            Field("Цена заказа, ₽", fare, { fare = it }, KeyboardType.Decimal)
+            Field("Комиссия Яндекса, %", commission, { commission = it }, KeyboardType.Decimal)
+            HorizontalDivider(color = Color(0xFFE5EBF4))
+            Text("Оценка чистого дохода: ${money.format(estimatedNet)} ₽", color = Ink, fontWeight = FontWeight.Bold)
+            Text("Модель: комиссия Яндекса + налог 6% + точка Б 4% + топливо + 423 ₽ фиксированных расходов на заказ. Это оценка, не подтверждённое начисление.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = {
+                val minutesValue = minutes.toIntOrNull() ?: 0
+                scope.launch {
+                    db.trainingOrderDao().insert(TrainingOrderEntity(
+                        createdAtMillis = System.currentTimeMillis(), screenshotPath = screenshotPath,
+                        rawOcrText = rawText, pickupAddress = pickup.trim().ifBlank { null },
+                        destinationAddress = destination.trim(), tariff = tariff, pickupKm = pickupValue,
+                        tripKm = kmValue, tripMinutes = minutesValue, surgeMultiplier = factorValue,
+                        passengerFareRub = fareValue, yandexCommissionPercent = commissionValue,
+                        estimatedNetRub = estimatedNet
+                    ))
+                    message = "Тестовый заказ сохранён в лаборатории."
+                }
+            }, enabled = screenshotPath.isNotBlank() && destination.isNotBlank() && fareValue > 0.0 &&
+                kmValue > 0.0 && pickupValue >= 0.0 && minutes.toIntOrNull() != null &&
+                factorValue in 1.0..5.0 && commissionValue in 0.0..100.0,
+                modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                Text("Сохранить тестовый заказ")
+            }
+            if (rawText.isNotBlank()) {
+                var showRaw by remember { mutableStateOf(false) }
+                TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Скрыть распознанный текст" else "Показать распознанный текст") }
+                if (showRaw) Text(rawText, color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        SoftCard {
+            Text("История лаборатории · ${history.size}", color = Ink, fontWeight = FontWeight.Bold)
+            if (history.isEmpty()) Text("Сохранённых тестов пока нет.", color = Muted)
+            history.take(30).forEach { item ->
+                HorizontalDivider(color = Color(0xFFE5EBF4))
+                Text("${item.pickupAddress ?: "Точка А не указана"} → ${item.destinationAddress}", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("${item.tariff} · ${item.tripKm} км · ${money.format(item.passengerFareRub)} ₽ · оценка ${money.format(item.estimatedNetRub)} ₽",
+                    color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+\n@Composable private fun JournalPage(orders: List<OrderEntity>, money: NumberFormat, onMap: (OrderEntity) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 18.dp)) {
         Text("Журнал поездок", color = Ink, style = MaterialTheme.typography.headlineMedium)
         Text(orders.size.toString() + " записей · новые сверху", color = Muted)
