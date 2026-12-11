@@ -15,8 +15,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import ru.taxiassist.core.OfflineRussianOcr
 import ru.taxiassist.data.TaxiDatabase
 import org.junit.Rule
 import org.junit.Test
@@ -103,5 +112,29 @@ class ManualRideFlowTest {
         composeRule.onNodeWithText("Тариф: Эконом").performClick()
         composeRule.onNodeWithText("Комфорт+").performClick()
         composeRule.onNodeWithText("Тариф: Комфорт+").assertIsDisplayed()
+
+        // Run the real Russian OCR engine against a generated offer screenshot.
+        val bitmap = Bitmap.createBitmap(900, 700, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = 44f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        listOf(
+            "КОМФОРТ ПЛЮС",
+            "Подача 1.2 км",
+            "Поездка 8.5 км",
+            "Точка А: Москва, Тверская, 1",
+            "Точка Б: Москва, улица Арбат, 10",
+            "Цена заказа: 950 рублей"
+        ).forEachIndexed { index, line -> canvas.drawText(line, 36f, 80f + index * 92f, paint) }
+        val screenshot = File(composeRule.activity.cacheDir, "offline-ocr-test.png")
+        FileOutputStream(screenshot).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        val recognized = runBlocking { OfflineRussianOcr.recognize(composeRule.activity, screenshot) }
+        assertTrue("Russian OCR did not recognize point B: $recognized", recognized.contains("Точка Б", ignoreCase = true))
+        assertTrue("Russian OCR did not recognize destination: $recognized", recognized.contains("Арбат", ignoreCase = true))
     }
 }
