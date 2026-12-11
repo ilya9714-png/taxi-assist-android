@@ -7,9 +7,9 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [OrderEntity::class], version = 4, exportSchema = false)
+@Database(entities = [OrderEntity::class, TrainingOrderEntity::class], version = 5, exportSchema = false)
 abstract class TaxiDatabase : RoomDatabase() {
-    abstract fun orderDao(): OrderDao
+    abstract fun orderDao(): OrderDao\n    abstract fun trainingOrderDao(): TrainingOrderDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -42,6 +42,27 @@ abstract class TaxiDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS training_orders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    createdAtMillis INTEGER NOT NULL,
+                    screenshotPath TEXT NOT NULL,
+                    rawOcrText TEXT NOT NULL,
+                    pickupAddress TEXT,
+                    destinationAddress TEXT NOT NULL,
+                    tariff TEXT NOT NULL,
+                    pickupKm REAL NOT NULL,
+                    tripKm REAL NOT NULL,
+                    tripMinutes INTEGER NOT NULL,
+                    surgeMultiplier REAL NOT NULL,
+                    passengerFareRub REAL NOT NULL,
+                    yandexCommissionPercent REAL NOT NULL,
+                    estimatedNetRub REAL NOT NULL
+                )""".trimIndent())
+            }
+        }
+
         @Volatile private var INSTANCE: TaxiDatabase? = null
 
         fun get(context: Context): TaxiDatabase =
@@ -50,7 +71,7 @@ abstract class TaxiDatabase : RoomDatabase() {
                     context.applicationContext,
                     TaxiDatabase::class.java,
                     "taxi-assist.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
     }
 }
