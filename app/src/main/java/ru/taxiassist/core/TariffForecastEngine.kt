@@ -103,6 +103,22 @@ object OfferDetailsParser {
         return cleanAddress(tail.substring(0, stop))
     }
 
+    private fun addressesFromOfferCard(text: String): Pair<String?, String?> {
+        val pickupLabel = Regex("""(?iu)(?:ближняя|средняя|дальняя)\s+подача""").find(text) ?: return null to null
+        val tail = text.substring(pickupLabel.range.last + 1)
+        val end = Regex("""(?iu)(?:@?\s*пассажир|принять|\b[хx×]\s*1[,.])""").find(tail)?.range?.first ?: tail.length
+        val route = tail.substring(0, end)
+        val starts = Regex(
+            """(?iu)(район|кп\s|пос[её]лок|деревня|город|мкр\.?|микрорайон|жилой\s+комплекс|улица|ул\.?|шоссе|проспект|пр-т|переулок|бульвар|набережная)"""
+        ).findAll(route).toList()
+        if (starts.size < 2) return null to null
+        val first = cleanAddress(route.substring(starts[0].range.first, starts[1].range.first))
+        val secondEnd = starts.getOrNull(2)?.range?.first ?: route.length
+        val second = cleanAddress(route.substring(starts[1].range.first, secondEnd))
+        return first to second
+    }
+
+
     fun parse(text: String): ParsedOfferDetails {
         val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
             .replace('•', '·').replace(Regex("""[ \t]+"""), " ")
@@ -138,6 +154,9 @@ object OfferDetailsParser {
         } ?: OfferFareParser.extractFare(normalized)
 
         val (markedA, markedB) = markedAddresses(normalized)
+        val (cardA, cardB) = addressesFromOfferCard(normalized)
+        val pickupAddress = markedA ?: cardA ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[АA]|откуда)\s*[:：]?\s*"""))
+        val destinationAddress = markedB ?: cardB ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[БB]|куда)\s*[:：]?\s*"""))
         val pickupAddress = markedA ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[АA]|откуда)\s*[:：]?\s*"""))
         val destinationAddress = markedB ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[БB]|куда)\s*[:：]?\s*"""))
 
