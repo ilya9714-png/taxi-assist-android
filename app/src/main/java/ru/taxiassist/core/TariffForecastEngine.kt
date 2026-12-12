@@ -113,7 +113,9 @@ object OfferDetailsParser {
         ).findAll(route).toList()
         if (starts.size < 2) return null to null
         val first = cleanAddress(route.substring(starts[0].range.first, starts[1].range.first))
-        val secondEnd = starts.getOrNull(2)?.range?.first ?: route.length
+        val secondIsArea = Regex("""(?iu)^(район|кп|пос[её]лок|деревня|город|мкр|микрорайон|жилой)""")
+            .containsMatchIn(starts[1].groupValues[1])
+        val secondEnd = if (secondIsArea) route.length else (starts.getOrNull(2)?.range?.first ?: route.length)
         val second = cleanAddress(route.substring(starts[1].range.first, secondEnd))
         return first to second
     }
