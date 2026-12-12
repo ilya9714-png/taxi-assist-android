@@ -44,7 +44,7 @@ class OfferFareParserTest {
 
     @Test fun parsesMediumPickupAndDoesNotTreatItAsTripDistance() {
         val parsed = OfferDetailsParser.parse(
-            "2,8 км · 9 мин\nСредняя подача\n(А) Дубравная улица, 40к2, подъезд 3\n" +
+            "2,8 км. 9 мин\nСредняя подача\n(А) Дубравная улица, 40к2, подъезд 3\n" +
                 "(Б) КП Лайково, Лесная улица, 40с1\nПринять ×1.91"
         )
         assertEquals(2.8, parsed.pickupKm ?: -1.0, 0.001)
