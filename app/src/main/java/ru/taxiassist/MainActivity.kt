@@ -195,6 +195,9 @@ class MainActivity : ComponentActivity() {
                                 destinationFee, { destinationFee = it; prefs.edit().putString("destinationFee", it).apply() },
                                 plannedOrders, { plannedOrders = it; prefs.edit().putString("plannedOrders", it).apply() },
                                 commission, { commission = it; prefs.edit().putString("yandexCommission", it).apply() },
+                                Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                                    .orEmpty().contains("YandexOfferAccessibilityService", ignoreCase = true),
+                                Settings.canDrawOverlays(this@MainActivity),
                                 { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                                 { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) }
                             )
@@ -361,7 +364,7 @@ class MainActivity : ComponentActivity() {
         fareValue * costs.destinationOpenFeeRate -
         (kmValue + pickupValue) * costs.fuelCostPerKmRub - costs.fixedCostPerOrderRub
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 22.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Тренажёр заказов", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
         Text("Отдельная тестовая база. Эти примеры не попадут в журнал реальных поездок и экономику смены.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -516,14 +519,30 @@ class MainActivity : ComponentActivity() {
     insurance: String, setInsurance: (String) -> Unit, fuelPrice: String, setFuelPrice: (String) -> Unit,
     fuelConsumption: String, setFuelConsumption: (String) -> Unit, destinationFee: String, setDestinationFee: (String) -> Unit,
     plannedOrders: String, setPlannedOrders: (String) -> Unit, commission: String, setCommission: (String) -> Unit,
+    accessibilityEnabled: Boolean, overlayAllowed: Boolean,
     accessibility: () -> Unit, overlay: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Настройки", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
         SoftCard {
-            Text("Распознавание заказов", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            Setting(Icons.Filled.DocumentScanner, "Автоматическое чтение") { TextButton(onClick = accessibility) { Text("Открыть") } }
-            Setting(Icons.Filled.FlashOn, "Плавающая плашка") { TextButton(onClick = overlay) { Text("Настроить") } }
-            Setting(Icons.Filled.Accessibility, "Служба доступности") { TextButton(onClick = accessibility) { Text("Открыть") } }
+            Text("Чтение предложений Яндекс Про", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+            Text("1. Служба доступности читает текст, который Яндекс Про передаёт Android. Она не нажимает кнопки и не принимает заказы.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Setting(Icons.Filled.Accessibility, "Служба доступности") {
+                TextButton(onClick = accessibility) { Text(if (accessibilityEnabled) "Включена" else "Включить") }
+            }
+            Text(if (accessibilityEnabled) "Статус: разрешение включено" else "Статус: служба пока выключена",
+                color = if (accessibilityEnabled) Green else Orange, style = MaterialTheme.typography.labelSmall)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text("2. Разреши отображение плашки поверх Яндекс Про.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Setting(Icons.Filled.FlashOn, "Показывать поверх окон") {
+                TextButton(onClick = overlay) { Text(if (overlayAllowed) "Разрешено" else "Разрешить") }
+            }
+            Text(if (overlayAllowed) "Статус: показ поверх окон разрешён" else "Статус: нет разрешения на плашку",
+                color = if (overlayAllowed) Green else Orange, style = MaterialTheme.typography.labelSmall)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text("3. Вернись в Taxi Assist и открой Яндекс Про. Плашка появляется только если Android отдаёт приложению текст карточки. Если Яндекс рисует часть карточки как изображение или карту без доступного текста, автоматическое чтение этих элементов не сработает — используй загрузку скриншота в тренажёре.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         SoftCard {
             Text("Уведомления", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
