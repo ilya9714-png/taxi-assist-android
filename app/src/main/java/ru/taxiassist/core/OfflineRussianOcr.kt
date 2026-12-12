@@ -78,7 +78,7 @@ object OfflineRussianOcr {
         val letters = text.count { it.isLetter() }
         val digits = text.count { it.isDigit() }
         val keywords = listOf("подача", "пассажир", "улица", "шоссе", "принять", "комфорт", "точка")
-            .sumOf { keyword -> if (text.contains(keyword, ignoreCase = true)) 80 else 0 }
-        return letters + digits * 2 + keywords
+            .sumOf { keyword -> if (text.contains(keyword, ignoreCase = true)) 80L else 0L }
+        return letters + digits * 2 + keywords.toInt()
     }
 }
