@@ -17,6 +17,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.taxiassist.core.OfferDetailsParser
 import ru.taxiassist.core.ParsedOfferDetails
+import ru.taxiassist.core.TariffForecastEngine
+import ru.taxiassist.core.TariffForecastInput
 import ru.taxiassist.data.OrderEntity
 import ru.taxiassist.data.TaxiDatabase
 import java.text.NumberFormat
@@ -74,8 +76,50 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             details.pickupKm != null || details.pickupAddress != null || details.destinationAddress != null -> "Данные карточки считываются"
             else -> "Текст карточки недоступен для чтения"
         }
-        lines += "Прогноз прибыли: недостаточно данных"
+        lines += buildProfitForecast(details)
         showOverlay(lines.joinToString("\n"))
+    }
+
+    /**
+     * Indicative only: the app cannot see hidden Yandex/park deductions or actual driver accrual.
+     * All assumptions are read from the same editable preferences as the main settings screen.
+     */
+    private fun buildProfitForecast(details: ParsedOfferDetails): String {
+        val prefs = getSharedPreferences("taxi-assist-settings", MODE_PRIVATE)
+        fun setting(key: String, fallback: Double): Double =
+            (prefs.getString(key, fallback.toString())?.replace(',', '.')?.toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it >= 0.0 } ?: fallback)
+
+        val tripKm = details.tripKm
+        val pickupKm = details.pickupKm ?: 0.0
+        val tripMinutes = details.tripMinutes
+        val tariff = details.tariff
+        val multiplier = details.surgeMultiplier ?: 1.0
+        val fare = details.explicitFareRub ?: if (tripKm != null && tripMinutes != null && tariff != null) {
+            TariffForecastEngine.calculate(
+                TariffForecastInput(tripKm, tripMinutes.toDouble(), tariff, multiplier,
+                    details.destinationSurchargeRub ?: 0.0)
+            ).estimatedPassengerFareRub
+        } else null
+
+        if (fare == null || tripKm == null) return "Прогноз прибыли: недостаточно данных"
+        val commissionPercent = (details.yandexCommissionPercent ?: setting("yandexCommission", 23.0))
+            .coerceIn(0.0, 100.0)
+        val yandexNet = fare * (1.0 - commissionPercent / 100.0)
+        val tax = yandexNet * 0.06
+        val fuelPerKm = setting("fuelPrice", 65.0) * setting("fuelConsumption", 8.72) / 100.0
+        val vehicleKm = tripKm + pickupKm
+        val fuel = vehicleKm * fuelPerKm
+        val plannedOrders = setting("plannedOrders", 10.0).coerceAtLeast(1.0)
+        val fixedPerOrder = (setting("rent", 3500.0) + setting("park", 290.0) +
+            setting("insurance", 440.0)) / plannedOrders
+        val destinationAccessFee = if (details.destinationAddress != null)
+            fare * setting("destinationFee", 4.0).coerceIn(0.0, 100.0) / 100.0 else 0.0
+        val profit = yandexNet - tax - fuel - fixedPerOrder - destinationAccessFee
+        val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 }
+        val prefix = if (details.explicitFareRub == null) "Оценка по тарифной модели" else "Расчёт по цене карточки"
+        return "$prefix: ${money.format(profit)} ₽\n" +
+            "После Яндекса и налога, топлива и расходов на смену"
     }
 
     private fun recordOffer(details: ParsedOfferDetails) {
