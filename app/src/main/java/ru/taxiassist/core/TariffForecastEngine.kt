@@ -143,7 +143,7 @@ object OfferDetailsParser {
         val tariff = when {
             Regex("""(?iu)комфорт\s*плюс|комфорт\s*\+""").containsMatchIn(normalized) -> TaxiTariff.COMFORT_PLUS
             Regex("""(?iu)комфорт""").containsMatchIn(normalized) -> TaxiTariff.COMFORT
-            Regex("""(?iu)эконом""").containsMatchIn(normalized) -> TaxiTariff.ECONOMY
+            Regex("""(?iu)эконом|\bэко\b""").containsMatchIn(normalized) -> TaxiTariff.ECONOMY
             else -> null
         }
         val multiplier = Regex("""(?iu)(?:×|x|х)\s*([0-9]+(?:[,.][0-9]+)?)""")
@@ -154,13 +154,19 @@ object OfferDetailsParser {
         val commission = Regex(
             """(?iu)(?:комиссия\s*(?:яндекса|яндекс\s*про)?|удержание\s*(?:яндекса|яндекс\s*про)?)\s*[:：]?\s*([0-9]+(?:[,.][0-9]+)?)\s*%"""
         ).find(normalized)?.groupValues?.get(1)?.let(::number)?.takeIf { it in 0.0..100.0 }
+        // Destination surcharges are metadata, not the passenger's full offer fare.
+        // Exclude that labelled amount before the conservative currency fallback.
+        val fareSearchText = normalized.replace(
+            Regex("""(?iu)(?:кэф\s*в\s*точке\s*б|доплата\s*в\s*точке\s*б)\s*[:+]?\s*\+?\s*[0-9][0-9 \u00A0]*\s*(?:₽|руб)?"""),
+            " "
+        )
         val fare = Regex(
             """(?iu)(?:цена(?:\s*(?:пассажиру|факт|заказа))?|стоимость(?:\s*(?:заказа|поездки))?)\s*[:：]?\s*([0-9][0-9 \u00A0]*)(?:[,.]([0-9]{1,2}))?\s*(?:₽|руб(?:лей|ля)?|р\b)"""
         ).find(normalized)?.let { m ->
             val whole = m.groupValues[1].filterNot(Char::isWhitespace)
             val fraction = m.groupValues[2]
             (whole + if (fraction.isNotEmpty()) ".$fraction" else "").toDoubleOrNull()
-        } ?: OfferFareParser.extractFare(normalized)
+        } ?: OfferFareParser.extractFare(fareSearchText)
 
         val (markedA, markedB) = markedAddresses(normalized)
         val (cardA, cardB) = addressesFromOfferCard(normalized)
