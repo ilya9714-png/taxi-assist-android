@@ -396,6 +396,10 @@ class MainActivity : ComponentActivity() {
         }
         SoftCard {
             Text("Проверь распознанные данные", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+            if (fare.isBlank() || tripKm.isBlank()) {
+                Text("На входящей карточке часто видны только расстояние и время подачи. Цена пассажира и полный пробег поездки могут отсутствовать — их нужно внести вручную, приложение не подставляет выдуманные значения.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
             Field("Точка А", pickup, { pickup = it })
             Field("Точка Б · обязательно", destination, { destination = it })
             Box {
@@ -440,7 +444,11 @@ class MainActivity : ComponentActivity() {
             if (rawText.isNotBlank()) {
                 var showRaw by remember { mutableStateOf(false) }
                 TextButton(onClick = { showRaw = !showRaw }) { Text(if (showRaw) "Скрыть распознанный текст" else "Показать распознанный текст") }
-                if (showRaw) Text(rawText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (showRaw) {
+                    Box(Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+                        Text(rawText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
         SoftCard {
