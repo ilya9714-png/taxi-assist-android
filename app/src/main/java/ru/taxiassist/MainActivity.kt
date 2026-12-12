@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -87,6 +89,20 @@ class MainActivity : ComponentActivity() {
             ) else lightColorScheme(primary = Orange, onPrimary = Color.White, background = CanvasColor,
                 surface = CardWhite, onSurface = Ink, onSurfaceVariant = Muted, secondary = Yellow)) {
                 var tab by remember { mutableStateOf("home") }
+                var accessibilityEnabled by remember { mutableStateOf(false) }
+                var overlayAllowed by remember { mutableStateOf(false) }
+                DisposableEffect(this@MainActivity) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            accessibilityEnabled = Settings.Secure.getString(
+                                contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                            ).orEmpty().contains("YandexOfferAccessibilityService", ignoreCase = true)
+                            overlayAllowed = Settings.canDrawOverlays(this@MainActivity)
+                        }
+                    }
+                    lifecycle.addObserver(observer)
+                    onDispose { lifecycle.removeObserver(observer) }
+                }
                 val orders = remember { mutableStateListOf<OrderEntity>() }
                 val money = remember { NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 } }
                 var form by remember { mutableStateOf(false) }
@@ -195,9 +211,7 @@ class MainActivity : ComponentActivity() {
                                 destinationFee, { destinationFee = it; prefs.edit().putString("destinationFee", it).apply() },
                                 plannedOrders, { plannedOrders = it; prefs.edit().putString("plannedOrders", it).apply() },
                                 commission, { commission = it; prefs.edit().putString("yandexCommission", it).apply() },
-                                Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-                                    .orEmpty().contains("YandexOfferAccessibilityService", ignoreCase = true),
-                                Settings.canDrawOverlays(this@MainActivity),
+                                accessibilityEnabled, overlayAllowed,
                                 { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                                 { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) }
                             )
