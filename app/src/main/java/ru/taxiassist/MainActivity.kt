@@ -253,8 +253,11 @@ class MainActivity : ComponentActivity() {
         SoftCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Filled.DocumentScanner, null, tint = Orange, modifier = Modifier.size(28.dp))
-                Column(Modifier.weight(1f)) { Text("Автоматическое чтение заказов", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold); Text("Яндекс Про", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
-                Text("АКТИВНО", color = Green, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                Column(Modifier.weight(1f)) {
+                    Text("Автоматическое чтение заказов", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                    Text("Яндекс Про · настройка разрешений в разделе «Настройки»",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
         Box(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(26.dp)).background(
