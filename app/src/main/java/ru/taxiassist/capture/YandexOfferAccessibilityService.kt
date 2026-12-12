@@ -61,7 +61,13 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         details.pickupKm?.let { km ->
             lines += "Подача: ${String.format(Locale.US, "%.2f", km)} км${details.pickupMinutes?.let { " · $it мин" } ?: ""}"
         }
+        details.tripKm?.let { km ->
+            lines += "Поездка: ${String.format(Locale.US, "%.1f", km)} км${details.tripMinutes?.let { " · $it мин" } ?: ""}"
+        }
+        details.pickupAddress?.let { lines += "A: ${it.take(75)}" }
+        details.destinationAddress?.let { lines += "Б: ${it.take(75)}" }
         details.surgeMultiplier?.let { lines += "Коэффициент: ×${money.format(it)}" }
+        details.yandexCommissionPercent?.let { lines += "Комиссия Яндекса: ${money.format(it)}%" }
         details.destinationSurchargeRub?.let { lines += "Доплата точки Б: +${money.format(it)} ₽" }
         lines += when {
             details.explicitFareRub != null -> "Цена распознана"
