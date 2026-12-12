@@ -76,7 +76,7 @@ object OfferDetailsParser {
     }
 
     private fun markedAddresses(text: String): Pair<String?, String?> {
-        val marker = Regex("""(?iu)(?:^|[\n|])\s*[\(\[]?\s*([АAБB])\s*[\)\].:]?\s*""")
+        val marker = Regex("""(?iu)(?:^|[\n|·])\s*[\(\[]?\s*([АAБB])\s*[\)\].:]?\s*""")
         val matches = marker.findAll(text).toList()
         var a: String? = null
         var b: String? = null
