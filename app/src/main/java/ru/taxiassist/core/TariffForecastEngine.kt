@@ -159,8 +159,6 @@ object OfferDetailsParser {
         val (cardA, cardB) = addressesFromOfferCard(normalized)
         val pickupAddress = markedA ?: cardA ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[АA]|откуда)\s*[:：]?\s*"""))
         val destinationAddress = markedB ?: cardB ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[БB]|куда)\s*[:：]?\s*"""))
-        val pickupAddress = markedA ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[АA]|откуда)\s*[:：]?\s*"""))
-        val destinationAddress = markedB ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[БB]|куда)\s*[:：]?\s*"""))
 
         return ParsedOfferDetails(
             pickupKm = pickup?.let { m ->
