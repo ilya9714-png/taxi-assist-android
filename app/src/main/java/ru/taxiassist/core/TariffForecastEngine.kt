@@ -112,11 +112,18 @@ object OfferDetailsParser {
             """(?iu)(район|кп\s|пос[её]лок|деревня|город|мкр\.?|микрорайон|жилой\s+комплекс|улица|ул\.?|шоссе|проспект|пр-т|переулок|бульвар|набережная)"""
         ).findAll(route).toList()
         if (starts.size < 2) return null to null
-        val first = cleanAddress(route.substring(starts[0].range.first, starts[1].range.first))
+        val secondIndex = starts.indexOfFirst { match ->
+            match.range.first > starts.first().range.first &&
+                Regex("""(?iu)^(район|кп|пос[её]лок|деревня|город|мкр|микрорайон|жилой)""")
+                    .containsMatchIn(match.groupValues[1])
+        }.takeIf { it >= 0 } ?: 1
+        val routeStart = Regex("""(?iu)^\s*[|·]?\s*[\(\[]?[АA][\)\].:]?\s*""")
+            .find(route)?.range?.last?.plus(1) ?: 0
+        val first = cleanAddress(route.substring(routeStart, starts[secondIndex].range.first))
         val secondIsArea = Regex("""(?iu)^(район|кп|пос[её]лок|деревня|город|мкр|микрорайон|жилой)""")
-            .containsMatchIn(starts[1].groupValues[1])
-        val secondEnd = if (secondIsArea) route.length else (starts.getOrNull(2)?.range?.first ?: route.length)
-        val second = cleanAddress(route.substring(starts[1].range.first, secondEnd))
+            .containsMatchIn(starts[secondIndex].groupValues[1])
+        val secondEnd = if (secondIsArea) route.length else (starts.getOrNull(secondIndex + 1)?.range?.first ?: route.length)
+        val second = cleanAddress(route.substring(starts[secondIndex].range.first, secondEnd))
         return first to second
     }
 
@@ -157,8 +164,10 @@ object OfferDetailsParser {
 
         val (markedA, markedB) = markedAddresses(normalized)
         val (cardA, cardB) = addressesFromOfferCard(normalized)
-        val pickupAddress = markedA ?: cardA ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[АA]|откуда)\s*[:：]?\s*"""))
-        val destinationAddress = markedB ?: cardB ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[БB]|куда)\s*[:：]?\s*"""))
+        val pickupAddress = if (markedB == null && cardB != null) cardA else markedA
+            ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[АA]|откуда)\s*[:：]?\s*"""))
+        val destinationAddress = markedB ?: cardB
+            ?: labelledAddress(normalized, Regex("""(?iu)(?:точка\s*[БB]|куда)\s*[:：]?\s*"""))
 
         return ParsedOfferDetails(
             pickupKm = pickup?.let { m ->
