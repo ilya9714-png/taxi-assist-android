@@ -75,4 +75,14 @@ class OfferFareParserTest {
         assertTrue(parsed.destinationAddress?.contains("Лайково") == true)
         assertTrue(parsed.destinationAddress?.contains("Лесная") == true)
     }
+
+    @Test fun recoversAddressPairWhenOcrLosesDestinationMarker() {
+        val parsed = OfferDetailsParser.parse(
+            "400 м - 2 мин Ближняя подача | (А) Пятницкое шоссе, 11, подъезд 1 " +
+                "район Коммунарка, Калужское шоссе, 22-й километр, 10 @ Пассажир"
+        )
+        assertTrue(parsed.pickupAddress?.contains("Пятницкое") == true)
+        assertTrue(parsed.destinationAddress?.contains("Коммунарка") == true)
+        assertTrue(parsed.destinationAddress?.contains("Калужское") == true)
+    }
 }
