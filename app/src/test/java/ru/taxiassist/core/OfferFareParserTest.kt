@@ -65,4 +65,14 @@ class OfferFareParserTest {
         assertEquals(950.0, parsed.explicitFareRub ?: 0.0, 0.001)
         assertEquals(23.0, parsed.yandexCommissionPercent ?: 0.0, 0.001)
     }
+
+    @Test fun recoversBothAddressesWhenOcrDropsBMarker() {
+        val parsed = OfferDetailsParser.parse(
+            "2,8 км · 9 мин Средняя подача Дубравная улица, 40к2, подъезд 3 " +
+                "КП Лайково, Лесная улица, 40с1 @ Пассажир Принять x1.91"
+        )
+        assertTrue(parsed.pickupAddress?.contains("Дубравная") == true)
+        assertTrue(parsed.destinationAddress?.contains("Лайково") == true)
+        assertTrue(parsed.destinationAddress?.contains("Лесная") == true)
+    }
 }
