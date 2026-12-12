@@ -44,10 +44,15 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: run { hideOverlay(); return }
         val texts = mutableListOf<String>()
         try { collectText(root, texts) } finally { root.recycle() }
-        val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH)
+        val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH).trim()
+        if (content.isBlank()) {
+            hideOverlay()
+            return
+        }
         val details = OfferDetailsParser.parse(content)
         if (details.explicitFareRub != null || details.pickupKm != null ||
-            details.tariff != null || details.surgeMultiplier != null) recordOffer(details)
+            details.tariff != null || details.surgeMultiplier != null ||
+            details.pickupAddress != null || details.destinationAddress != null) recordOffer(details)
 
         val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 }
         val lines = mutableListOf("TAXI ASSIST  •  ЯНДЕКС ПРО")
@@ -58,7 +63,11 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
         details.surgeMultiplier?.let { lines += "Коэффициент: ×${money.format(it)}" }
         details.destinationSurchargeRub?.let { lines += "Доплата точки Б: +${money.format(it)} ₽" }
-        lines += if (details.explicitFareRub != null) "Цена распознана" else "Маршрут А → Б уточняется"
+        lines += when {
+            details.explicitFareRub != null -> "Цена распознана"
+            details.pickupKm != null || details.pickupAddress != null || details.destinationAddress != null -> "Данные карточки считываются"
+            else -> "Текст карточки недоступен для чтения"
+        }
         lines += "Прогноз прибыли: недостаточно данных"
         showOverlay(lines.joinToString("\n"))
     }
