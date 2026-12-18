@@ -63,7 +63,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             }
         }
 
-        val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH)
+        val content = texts.distinct().joinToString("\n").take(MAX_CONTENT_LENGTH)
         if (content.isNotBlank()) {
             processRecognizedOffer(content)
         } else {
