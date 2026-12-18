@@ -111,12 +111,9 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 textRecognizer.process(InputImage.fromBitmap(bitmap, 0))
                     .addOnSuccessListener { result ->
                         val recognizedText = result.text.take(MAX_CONTENT_LENGTH)
-                        val recognizedFare = OfferFareParser.extractFare(recognizedText)
-                        if (recognizedFare != null) {
-                            showOverlay(formatFare(recognizedFare, "Цена распознана OCR"))
-                        } else {
-                            processRecognizedOffer(recognizedText)
-                        }
+                        // OCR and Accessibility must feed the same offer parser and forecast path.
+                        // A visible fare must never short-circuit the A/B route and net-profit estimate.
+                        processRecognizedOffer(recognizedText)
                     }
                     .addOnFailureListener {
                         showOverlay("TAXI ASSIST\nОшибка OCR — заказ не рассчитан")
