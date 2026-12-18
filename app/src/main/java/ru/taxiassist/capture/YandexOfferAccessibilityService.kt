@@ -18,6 +18,9 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import ru.taxiassist.core.OfferFareParser
+import ru.taxiassist.core.OfferRoute
+import ru.taxiassist.core.TariffForecastEngine
+import ru.taxiassist.core.TariffRateStore
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -140,9 +143,14 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     private fun buildOcrSummary(text: String): String {
         if (text.isBlank()) return "TAXI ASSIST\nOCR не получил текст карточки"
-        val distance = Regex("""(?i)(\d+(?:[.,]\d+)?)\s*км""").find(text)?.groupValues?.get(1)
-        val minutes = Regex("""(?i)(\d+)\s*мин""").find(text)?.groupValues?.get(1)
-        val multiplier = Regex("""(?i)[xх×]\s*(\d+(?:[.,]\d+)?)""").find(text)?.groupValues?.get(1)
+
+        val pickupKm = Regex("""(?i)(\d+(?:[.,]\d+)?)\s*км""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+        val pickupMinutes = Regex("""(?i)(\d+)\s*мин""").find(text)?.groupValues?.get(1)?.toIntOrNull()
+        val tripKm = Regex("""(?i)(?:маршрут|поездка|расстояние\s*а\s*[—-]\s*б)[^0-9]{0,30}(\d+(?:[.,]\d+)?)\s*км""")
+            .find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+        val tripMinutes = Regex("""(?i)(?:маршрут|поездка|в пути)[^0-9]{0,35}(\d+)\s*мин""")
+            .find(text)?.groupValues?.get(1)?.toIntOrNull()
+        val multiplier = Regex("""(?i)[xх×]\s*(\d+(?:[.,]\d+)?)""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
         val tariff = when {
             text.contains("Комфорт+", ignoreCase = true) -> "Комфорт+"
             text.contains("Комфорт", ignoreCase = true) -> "Комфорт"
@@ -151,14 +159,42 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
         val rating = Regex("""(?i)(?:★|рейтинг)?\s*(4[.,]\d{1,2}|5[.,]0{1,2})""").find(text)?.groupValues?.get(1)
         val details = listOfNotNull(
-            distance?.let { "Подача $it км" },
-            minutes?.let { "$it мин" },
+            pickupKm?.let { "Подача $it км" },
+            pickupMinutes?.let { "$it мин подачи" },
             tariff,
             multiplier?.let { "×$it" },
-            rating?.let { "★$it" }
+            rating?.let { "★$it" },
+            tripKm?.let { "Поездка $it км" },
+            tripMinutes?.let { "$it мин в пути" }
         )
+        val routeReady = pickupKm != null && pickupMinutes != null &&
+            tripKm != null && tripMinutes != null && multiplier != null && tariff != null
+        if (routeReady) {
+            val rates = TariffRateStore.load(this)
+            if (rates != null) {
+                val forecast = runCatching {
+                    TariffForecastEngine.calculate(
+                        OfferRoute(pickupKm, pickupMinutes, tripKm, tripMinutes, multiplier, tariff),
+                        rates
+                    )
+                }.getOrNull()
+                if (forecast != null) {
+                    val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
+                        maximumFractionDigits = 0
+                    }
+                    return "TAXI ASSIST  •  ПРОГНОЗ\nПассажиру ≈ \${money.format(forecast.passengerFareRub)} ₽\nВодителю чистыми ≈ \${money.format(forecast.driverNetRub)} ₽\n\${money.format(forecast.totalKm)} км • \${forecast.totalMinutes} мин"
+                }
+            }
+        }
         val summary = if (details.isEmpty()) "Карточка найдена, поля не извлечены" else details.joinToString(" • ")
-        return "TAXI ASSIST  •  OCR\n$summary\nЦена не найдена — прибыль не рассчитываю"
+        val missing = when {
+            tripKm == null || tripMinutes == null -> "Нужны длина и время маршрута А–Б"
+            multiplier == null -> "Не найден коэффициент заказа"
+            tariff == null -> "Не распознан тариф"
+            TariffRateStore.load(this) == null -> "Сначала заполни ставки тарифа в настройках"
+            else -> "Не хватает данных для прогноза"
+        }
+        return "TAXI ASSIST  •  OCR\n$summary\n$missing — прибыль пока не рассчитываю"
     }
 
     private fun formatFare(fare: Double, source: String): String {
