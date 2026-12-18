@@ -13,6 +13,12 @@ interface OrderDao {
     @Query("SELECT * FROM orders ORDER BY createdAtMillis DESC")
     fun observeRecent(): Flow<List<OrderEntity>>
 
+    @Query("SELECT * FROM orders ORDER BY createdAtMillis DESC")
+    suspend fun getAll(): List<OrderEntity>
+
     @Query("SELECT COUNT(*) FROM orders")
     suspend fun count(): Int
+
+    @Query("SELECT COUNT(*) FROM orders WHERE status = 'OFFERED' AND passengerFareRub = :fareRub AND createdAtMillis >= :sinceMillis")
+    suspend fun countRecentMatchingOffers(fareRub: Double, sinceMillis: Long): Int
 }

@@ -1,0 +1,36 @@
+workflows:
+  taxi-assist-android-debug:
+    name: Taxi Assist Android debug APK
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+      vars:
+        GRADLE_VERSION: "8.11.1"
+    scripts:
+      - name: Configure Android SDK
+        script: |
+          if [ -z "${ANDROID_SDK_ROOT:-}" ]; then
+            if [ -d "$HOME/Library/Android/sdk" ]; then
+              export ANDROID_SDK_ROOT="$HOME/Library/Android/sdk"
+            elif [ -n "${ANDROID_HOME:-}" ]; then
+              export ANDROID_SDK_ROOT="$ANDROID_HOME"
+            else
+              echo "Android SDK not found on this Codemagic image"
+              exit 1
+            fi
+          fi
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+          test -d "$ANDROID_SDK_ROOT/platforms"
+      - name: Install pinned Gradle (repository has no Gradle wrapper)
+        script: |
+          curl --fail --location --retry 3 "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          /tmp/gradle-${GRADLE_VERSION}/bin/gradle --version
+      - name: Run unit tests
+        script: /tmp/gradle-${GRADLE_VERSION}/bin/gradle --no-daemon testDebugUnitTest
+      - name: Build debug APK
+        script: /tmp/gradle-${GRADLE_VERSION}/bin/gradle --no-daemon assembleDebug
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
+      - app/build/reports/tests/testDebugUnitTest/**
