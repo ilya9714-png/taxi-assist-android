@@ -5,4 +5,5 @@
     android:notificationTimeout="250"
     android:packageNames="ru.yandex.taximeter"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
     android:description="@string/accessibility_service_description" />
