@@ -41,6 +41,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     private var lastOverlayMessage = ""
     private var routeRequestInProgress = false
     private var lastRouteRequestKey: String? = null
+    // Keep the newest distinct offer while an OSRM lookup is running; don't silently drop it.
+    private var pendingOfferText: String? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -159,8 +161,14 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         if (pickupKm == null || pickupMinutes == null || multiplier == null || tariff == null ||
             rates == null || addresses == null) return
 
-        val key = addresses.first + "|" + addresses.second + "|" + pickupKm + "|" + multiplier + "|" + tariff + "|" + paidPickupRub
-        if (routeRequestInProgress || key == lastRouteRequestKey) return
+        val key = addresses.first + "|" + addresses.second + "|" + pickupKm + "|" + pickupMinutes + "|" + multiplier + "|" + tariff + "|" + paidPickupRub
+        if (key == lastRouteRequestKey) return
+        if (routeRequestInProgress) {
+            // Accessibility and OCR can report the same card repeatedly. Ignore duplicates,
+            // but retain the newest different card and process it after the active lookup.
+            pendingOfferText = text
+            return
+        }
         routeRequestInProgress = true
         lastRouteRequestKey = key
         showOverlay("TAXI ASSIST  •  СТРОЮ МАРШРУТ\nСчитаю расстояние А–Б и прогноз стоимости…")
@@ -204,6 +212,10 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                         lastRouteRequestKey = null
                     }
                 )
+                // Process a newer offer captured while this route was being resolved.
+                val pending = pendingOfferText
+                pendingOfferText = null
+                if (pending != null) processRecognizedOffer(pending)
             }
         }
     }
