@@ -648,7 +648,8 @@ class MainActivity : ComponentActivity() {
                         parkCommissionRate = parkPct / 100.0, taxRate = 0.06,
                         pointBFeeRate = (value(destinationFee) ?: 4.0) / 100.0,
                         fuelPerKmRub = fuel * consumption / 100.0,
-                        fixedCostPerOrderRub = fixed
+                        fixedCostPerOrderRub = fixed,
+                        includedTripKm = 1.0, includedTripMinutes = 3
                     )
                     rateMessage = if (saveRates(configured)) "Ставки сохранены — прогноз включён" else "Не удалось сохранить ставки"
                 }
