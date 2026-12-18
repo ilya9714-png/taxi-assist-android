@@ -288,7 +288,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                     val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
                         maximumFractionDigits = 0
                     }
-                    return "TAXI ASSIST  •  ПРОГНОЗ\nПассажиру ≈ \${money.format(forecast.passengerFareRub)} ₽\nВодителю чистыми ≈ \${money.format(forecast.driverNetRub)} ₽\n\${money.format(forecast.totalKm)} км • \${forecast.totalMinutes} мин"
+                    return "TAXI ASSIST  •  ПРОГНОЗ\nПассажиру ≈ ${money.format(forecast.passengerFareRub)} ₽\nВодителю чистыми ≈ ${money.format(forecast.driverNetRub)} ₽\n${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин"
                 }
             }
         }
