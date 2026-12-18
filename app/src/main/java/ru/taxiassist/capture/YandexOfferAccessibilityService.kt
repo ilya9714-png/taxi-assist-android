@@ -201,10 +201,11 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                             }
                             showOverlay(
                                 "TAXI ASSIST  •  ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ\n" +
+                                    (if (forecast.driverNetRub > 0) "РЕКОМЕНДАЦИЯ: БРАТЬ*\n" else "РЕКОМЕНДАЦИЯ: НЕ БРАТЬ*\n") +
                                     "Пассажиру ≈ " + money.format(forecast.passengerFareRub) + " ₽\n" +
                                     "Тебе чистыми ≈ " + money.format(forecast.driverNetRub) + " ₽\n" +
                                     (if (paidPickupRub > 0) "Платная подача: +" + money.format(paidPickupRub) + " ₽\n" else "") +
-                                    money.format(forecast.totalKm) + " км • " + forecast.totalMinutes + " мин • маршрут OSM\\n*По введённым ставкам; плашку можно двигать"
+                                    money.format(forecast.totalKm) + " км • " + forecast.totalMinutes + " мин • маршрут OSM\n*По введённым ставкам; решение предварительное"
                             )
                         }
                     },
