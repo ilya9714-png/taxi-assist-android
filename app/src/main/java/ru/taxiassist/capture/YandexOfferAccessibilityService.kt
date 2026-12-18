@@ -140,16 +140,16 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     private fun buildOcrSummary(text: String): String {
         if (text.isBlank()) return "TAXI ASSIST\nOCR не получил текст карточки"
-        val distance = Regex("""(?i)(\\d+(?:[.,]\\d+)?)\\s*км""").find(text)?.groupValues?.get(1)
-        val minutes = Regex("""(?i)(\\d+)\\s*мин""").find(text)?.groupValues?.get(1)
-        val multiplier = Regex("""(?i)[xх×]\\s*(\\d+(?:[.,]\\d+)?)""").find(text)?.groupValues?.get(1)
+        val distance = Regex("""(?i)(\d+(?:[.,]\d+)?)\s*км""").find(text)?.groupValues?.get(1)
+        val minutes = Regex("""(?i)(\d+)\s*мин""").find(text)?.groupValues?.get(1)
+        val multiplier = Regex("""(?i)[xх×]\s*(\d+(?:[.,]\d+)?)""").find(text)?.groupValues?.get(1)
         val tariff = when {
             text.contains("Комфорт+", ignoreCase = true) -> "Комфорт+"
             text.contains("Комфорт", ignoreCase = true) -> "Комфорт"
             text.contains("Эконом", ignoreCase = true) -> "Эконом"
             else -> null
         }
-        val rating = Regex("""(?i)(?:★|рейтинг)?\\s*(4[.,]\\d{1,2}|5[.,]0{1,2})""").find(text)?.groupValues?.get(1)
+        val rating = Regex("""(?i)(?:★|рейтинг)?\s*(4[.,]\d{1,2}|5[.,]0{1,2})""").find(text)?.groupValues?.get(1)
         val details = listOfNotNull(
             distance?.let { "Подача $it км" },
             minutes?.let { "$it мин" },
