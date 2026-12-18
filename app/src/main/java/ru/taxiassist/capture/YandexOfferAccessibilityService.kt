@@ -7,6 +7,8 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Display
 import android.view.Gravity
@@ -19,6 +21,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import ru.taxiassist.core.OfferFareParser
 import ru.taxiassist.core.OfferRoute
+import ru.taxiassist.core.DrivingRouteLookup
 import ru.taxiassist.core.TariffForecastEngine
 import ru.taxiassist.core.TariffRateStore
 import java.text.NumberFormat
@@ -37,6 +40,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     private var ocrInProgress = false
     private var lastOcrAt = 0L
     private var lastOverlayMessage = ""
+    private var routeRequestInProgress = false
+    private var lastRouteRequestKey: String? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -111,7 +116,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                         if (recognizedFare != null) {
                             showOverlay(formatFare(recognizedFare, "Цена распознана OCR"))
                         } else {
-                            showOverlay(buildOcrSummary(recognizedText))
+                            processRecognizedOffer(recognizedText)
                         }
                     }
                     .addOnFailureListener {
@@ -139,6 +144,89 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             ocrInProgress = false
             showOverlay("TAXI ASSIST\nЗахват экрана недоступен")
         }
+    }
+
+    private fun processRecognizedOffer(text: String) {
+        showOverlay(buildOcrSummary(text))
+        val pickupKm = Regex("""(?i)(\d+(?:[.,]\d+)?)\s*км""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+        val pickupMinutes = Regex("""(?i)(\d+)\s*мин""").find(text)?.groupValues?.get(1)?.toIntOrNull()
+        val multiplier = Regex("""(?i)[xх×]\s*(\d+(?:[.,]\d+)?)""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+        val tariff = when {
+            text.contains("Комфорт+", ignoreCase = true) -> "Комфорт+"
+            text.contains("Комфорт", ignoreCase = true) -> "Комфорт"
+            text.contains("Эконом", ignoreCase = true) -> "Эконом"
+            else -> null
+        }
+        val rates = TariffRateStore.load(this)
+        val addresses = extractOfferAddresses(text)
+        if (pickupKm == null || pickupMinutes == null || multiplier == null || tariff == null ||
+            rates == null || addresses == null) return
+
+        val key = addresses.first + "|" + addresses.second + "|" + pickupKm + "|" + multiplier + "|" + tariff
+        if (routeRequestInProgress || key == lastRouteRequestKey) return
+        routeRequestInProgress = true
+        lastRouteRequestKey = key
+        showOverlay("TAXI ASSIST  •  СТРОЮ МАРШРУТ\nСчитаю расстояние А–Б и прогноз стоимости…")
+
+        DrivingRouteLookup.estimate(this, addresses.first, addresses.second) { result ->
+            Handler(Looper.getMainLooper()).post {
+                routeRequestInProgress = false
+                result.fold(
+                    onSuccess = { route ->
+                        val forecast = runCatching {
+                            TariffForecastEngine.calculate(
+                                OfferRoute(
+                                    pickupKm = pickupKm,
+                                    pickupMinutes = pickupMinutes,
+                                    tripKm = route.distanceKm,
+                                    tripMinutes = route.durationMinutes,
+                                    multiplier = multiplier,
+                                    tariffName = tariff
+                                ),
+                                rates
+                            )
+                        }.getOrNull()
+                        if (forecast == null) {
+                            showOverlay("TAXI ASSIST\nНе удалось рассчитать прогноз — проверь ставки тарифа")
+                        } else {
+                            val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
+                                maximumFractionDigits = 0
+                            }
+                            showOverlay(
+                                "TAXI ASSIST  •  ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ\n" +
+                                    "Пассажиру ≈ " + money.format(forecast.passengerFareRub) + " ₽\n" +
+                                    "Тебе чистыми ≈ " + money.format(forecast.driverNetRub) + " ₽\n" +
+                                    money.format(forecast.totalKm) + " км • " + forecast.totalMinutes + " мин • маршрут OSM"
+                            )
+                        }
+                    },
+                    onFailure = {
+                        showOverlay("TAXI ASSIST\nНе удалось построить маршрут А–Б: " + (it.message ?: "ошибка адреса"))
+                        lastRouteRequestKey = null
+                    }
+                )
+            }
+        }
+    }
+
+    private fun extractOfferAddresses(text: String): Pair<String, String>? {
+        val lines = text.lines().map { it.trim() }.filter { it.isNotBlank() }
+        fun addressFor(label: Char): String? {
+            for (index in lines.indices) {
+                val line = lines[index]
+                val first = line.firstOrNull()?.uppercaseChar() ?: continue
+                if (first != label && !(label == 'A' && first == 'А') && !(label == 'B' && first == 'Б')) continue
+                val inline = line.drop(1).trim().trimStart(':', '.', ')', '-')
+                val value = if (inline.length >= 5) inline else lines.getOrNull(index + 1)?.trim().orEmpty()
+                if (value.length >= 5 && !value.matches(Regex("""(?i)^[АБAB]$"""))) {
+                    return "Москва, " + value
+                }
+            }
+            return null
+        }
+        val a = addressFor('A') ?: return null
+        val b = addressFor('B') ?: return null
+        return a to b
     }
 
     private fun buildOcrSummary(text: String): String {
