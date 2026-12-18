@@ -51,8 +51,6 @@ jobs:
   emulator-smoke-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      ANDROID_I_WANT_TCG: "yes"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
