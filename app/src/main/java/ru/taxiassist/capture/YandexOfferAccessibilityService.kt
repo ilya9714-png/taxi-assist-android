@@ -52,6 +52,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             return
         }
         val details = OfferDetailsParser.parse(content)
+        val mapMultipliers = parseTariffMapMultipliers(content)
         if (details.explicitFareRub != null || details.pickupKm != null ||
             details.tariff != null || details.surgeMultiplier != null ||
             details.pickupAddress != null || details.destinationAddress != null) recordOffer(details)
@@ -68,7 +69,16 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
         details.pickupAddress?.let { lines += "A: ${it.take(75)}" }
         details.destinationAddress?.let { lines += "Б: ${it.take(75)}" }
-        details.surgeMultiplier?.let { lines += "Коэффициент: ×${money.format(it)}" }
+        if (mapMultipliers.isNotEmpty()) {
+            lines += "КОЭФФИЦИЕНТЫ НА КАРТЕ"
+            listOf("Эконом", "Комфорт", "Комфорт+").forEach { tariffName ->
+                val value = mapMultipliers[tariffName]
+                lines += "$tariffName: ${value?.let { "×${money.format(it)}" } ?: "не распознан"}"
+            }
+        } else {
+            lines += "Коэффициенты карты: нет доступного текста"
+        }
+        details.surgeMultiplier?.let { lines += "Коэффициент заказа: ×${money.format(it)}" }
         details.yandexCommissionPercent?.let { lines += "Комиссия Яндекса: ${money.format(it)}%" }
         details.destinationSurchargeRub?.let { lines += "Доплата точки Б: +${money.format(it)} ₽" }
         lines += when {
@@ -78,6 +88,41 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
         lines += buildProfitForecast(details)
         showOverlay(lines.joinToString("\n"))
+    }
+
+    /**
+     * Reads tariff-labelled multiplier text exposed by Yandex Pro accessibility nodes.
+     * If the map is rendered as pixels/canvas, this reports unavailable rather than guessing.
+     */
+    private fun parseTariffMapMultipliers(text: String): Map<String, Double> {
+        val result = linkedMapOf<String, Double>()
+        val normalized = text.replace(',', '.')
+        val tariff = "(?:комфорт\\s*плюс|комфорт\\s*\\+|комфорт|эконом|эко)"
+        val patterns = listOf(
+            Regex("(?iu)($tariff)[^\\d×xх]{0,24}[×xх]?\\s*([0-9]+(?:\\.[0-9]+)?)"),
+            Regex("(?iu)[×xх]\\s*([0-9]+(?:\\.[0-9]+)?)[^\\p{L}]{0,12}($tariff)")
+        )
+        for (pattern in patterns) {
+            for (match in pattern.findAll(normalized)) {
+                val name: String
+                val raw: String
+                if (match.groupValues[1].firstOrNull()?.isLetter() == true) {
+                    name = match.groupValues[1]
+                    raw = match.groupValues[2]
+                } else {
+                    raw = match.groupValues[1]
+                    name = match.groupValues[2]
+                }
+                val key = when {
+                    name.contains("плюс", true) || name.contains("+") -> "Комфорт+"
+                    name.contains("комфорт", true) -> "Комфорт"
+                    else -> "Эконом"
+                }
+                val value = raw.toDoubleOrNull()?.takeIf { it in 1.0..5.0 } ?: continue
+                result[key] = value
+            }
+        }
+        return result
     }
 
     /**
