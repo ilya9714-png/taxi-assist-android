@@ -4,6 +4,7 @@ workflows:
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
+      java: 17
       vars:
         GRADLE_VERSION: "8.11.1"
     scripts:
