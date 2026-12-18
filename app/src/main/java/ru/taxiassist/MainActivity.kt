@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val db = TaxiDatabase.get(this)
+        lifecycleScope.launch(Dispatchers.IO) { TariffRateStore.refreshPublicMoscowRates(this@MainActivity) }
         setContent {
             val prefs = remember { getSharedPreferences("taxi-assist-settings", MODE_PRIVATE) }
             var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
@@ -610,7 +611,7 @@ class MainActivity : ComponentActivity() {
         }
         SoftCard {
             Text("Ставки тарифа для прогноза", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-            Text("Заполни значения из условий своего тарифа Яндекс Про. Пока ставки не сохранены, приложение не будет придумывать цену заказа.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text("Базовые ставки Комфорт+ и комиссия сервиса автоматически загружаются из публичных источников Яндекса для Москвы. Публичные цены — верхние ориентиры, а не гарантированная выплата. Комиссию парка, налог и расходы автомобиля приложение учитывает отдельно.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             var base by remember(rates) { mutableStateOf(rates?.baseFareRub?.toString() ?: "") }
             var perKm by remember(rates) { mutableStateOf(rates?.tripPerKmRub?.toString() ?: "") }
             var perMinute by remember(rates) { mutableStateOf(rates?.tripPerMinuteRub?.toString() ?: "") }
