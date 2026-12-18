@@ -89,13 +89,13 @@ class MapCoefficientCaptureService : Service() {
                 busy.set(false)
             }
         }, handler)
+        projection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() { stopSelf() }
+        }, handler)
         display = projection?.createVirtualDisplay(
             "TaxiAssistMapScan", width, height, density,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler
         )
-        projection?.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() { stopSelf() }
-        }, handler)
         showOverlay("СКАНЕР КАРТЫ\nОжидание коэффициентов…")
     }
 
