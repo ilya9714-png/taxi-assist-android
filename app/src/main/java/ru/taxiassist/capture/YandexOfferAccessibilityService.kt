@@ -65,13 +65,12 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
 
         val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH)
-        val fare = OfferFareParser.extractFare(content)
-        if (fare != null) {
-            showOverlay(formatFare(fare, "Текст карточки прочитан"))
-            return
+        if (content.isNotBlank()) {
+            processRecognizedOffer(content)
+        } else {
+            showOverlay("TAXI ASSIST  •  СКАНИРУЮ ЗАКАЗ\nОжидаю распознавание карточки…")
         }
-
-        showOverlay("TAXI ASSIST  •  СКАНИРУЮ ЗАКАЗ\nОжидаю распознавание цены и маршрута…")
+        // Keep OCR as a fallback/enrichment path even when accessibility exposes partial text.
         requestOcr(event)
     }
 
@@ -151,6 +150,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         val pickupKm = Regex("""(?i)(\d+(?:[.,]\d+)?)\s*км""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
         val pickupMinutes = Regex("""(?i)(\d+)\s*мин""").find(text)?.groupValues?.get(1)?.toIntOrNull()
         val multiplier = Regex("""(?i)[xх×]\s*(\d+(?:[.,]\d+)?)""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+        val paidPickupRub = Regex("""(?is)платн\w*\s+подач\w*[^0-9]{0,12}\+?\s*(\d+)\s*(?:₽|руб)""")
+            .find(text)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
         val tariff = when {
             text.contains("Комфорт+", ignoreCase = true) -> "Комфорт+"
             text.contains("Комфорт", ignoreCase = true) -> "Комфорт"
@@ -162,7 +163,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         if (pickupKm == null || pickupMinutes == null || multiplier == null || tariff == null ||
             rates == null || addresses == null) return
 
-        val key = addresses.first + "|" + addresses.second + "|" + pickupKm + "|" + multiplier + "|" + tariff
+        val key = addresses.first + "|" + addresses.second + "|" + pickupKm + "|" + multiplier + "|" + tariff + "|" + paidPickupRub
         if (routeRequestInProgress || key == lastRouteRequestKey) return
         routeRequestInProgress = true
         lastRouteRequestKey = key
@@ -181,7 +182,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                                     tripKm = route.distanceKm,
                                     tripMinutes = route.durationMinutes,
                                     multiplier = multiplier,
-                                    tariffName = tariff
+                                    tariffName = tariff,
+                                    paidPickupRub = paidPickupRub
                                 ),
                                 rates
                             )
@@ -196,6 +198,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                                 "TAXI ASSIST  •  ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ\n" +
                                     "Пассажиру ≈ " + money.format(forecast.passengerFareRub) + " ₽\n" +
                                     "Тебе чистыми ≈ " + money.format(forecast.driverNetRub) + " ₽\n" +
+                                    (if (paidPickupRub > 0) "Платная подача: +" + money.format(paidPickupRub) + " ₽\n" else "") +
                                     money.format(forecast.totalKm) + " км • " + forecast.totalMinutes + " мин • маршрут OSM"
                             )
                         }
