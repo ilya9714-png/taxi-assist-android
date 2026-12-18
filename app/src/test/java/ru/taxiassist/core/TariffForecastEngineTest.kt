@@ -40,7 +40,7 @@ class TariffForecastEngineTest {
         assertEquals(40.376, result.pointBFeeRub, 0.001)
         assertEquals(60.0, result.fuelRub, 0.001)
         assertEquals(100.0, result.fixedCostsRub, 0.001)
-        assertEquals(485.??, result.driverNetRub, 0.001)
+        assertEquals(486.016, result.driverNetRub, 0.001)
     }
 
     @Test fun refusesToForecastWhenRatesAreNotConfigured() {
