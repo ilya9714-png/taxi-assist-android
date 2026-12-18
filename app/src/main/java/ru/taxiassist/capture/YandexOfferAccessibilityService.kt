@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.provider.Settings
 import android.view.Display
@@ -21,8 +22,8 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * Reads Yandex Pro offer text through Accessibility first, then uses an on-device
- * screenshot OCR fallback when the app exposes no fare text. No taps or network transmission.
+ * Reads Yandex Pro offer text through Accessibility first, then uses on-device OCR.
+ * The service never taps, accepts, rejects or otherwise controls orders.
  */
 class YandexOfferAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
@@ -32,6 +33,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     }
     private var ocrInProgress = false
     private var lastOcrAt = 0L
+    private var lastOverlayMessage = ""
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -57,27 +59,29 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         val content = texts.distinct().joinToString(" · ").take(MAX_CONTENT_LENGTH)
         val fare = OfferFareParser.extractFare(content)
         if (fare != null) {
-            showOverlay(formatFare(fare, "Цена получена через Accessibility"))
+            showOverlay(formatFare(fare, "Текст карточки прочитан"))
             return
         }
 
-        showOverlay(
-            if (content.isBlank()) {
-                "TAXI ASSIST  •  ЯНДЕКС ПРО\nТекст карточки недоступен — пробуем распознавание экрана"
-            } else {
-                "TAXI ASSIST  •  ЯНДЕКС ПРО\nКарточка обнаружена, цена не найдена — пробуем OCR"
-            }
-        )
+        showOverlay("TAXI ASSIST  •  СКАНИРУЮ ЗАКАЗ\nОжидаю распознавание цены и маршрута…")
         requestOcr(event)
     }
 
     private fun requestOcr(event: AccessibilityEvent) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            showOverlay("TAXI ASSIST\nДля OCR требуется Android 11 или новее")
+            return
+        }
         val now = System.currentTimeMillis()
         if (ocrInProgress || now - lastOcrAt < OCR_INTERVAL_MS) return
 
         ocrInProgress = true
         lastOcrAt = now
+
+        // On Android 11–13 the display screenshot can include our own overlay.
+        // Remove it briefly before capture; Android 14+ captures only Yandex's window.
+        val restoreOverlay = Build.VERSION.SDK_INT < 34
+        if (restoreOverlay) hideOverlay()
 
         val callback = object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
@@ -93,7 +97,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
                 if (bitmap == null) {
                     ocrInProgress = false
-                    showOverlay("TAXI ASSIST\nНе удалось подготовить изображение для OCR")
+                    showOverlay("TAXI ASSIST\nНе удалось обработать снимок экрана")
                     return
                 }
 
@@ -102,15 +106,13 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                         val recognizedText = result.text.take(MAX_CONTENT_LENGTH)
                         val recognizedFare = OfferFareParser.extractFare(recognizedText)
                         if (recognizedFare != null) {
-                            showOverlay(formatFare(recognizedFare, "Цена найдена через OCR"))
+                            showOverlay(formatFare(recognizedFare, "Цена распознана OCR"))
                         } else {
-                            showOverlay(
-                                "TAXI ASSIST  •  ЯНДЕКС ПРО\nOCR выполнен, цена не распознана. Нужен снимок карточки для настройки."
-                            )
+                            showOverlay(buildOcrSummary(recognizedText))
                         }
                     }
                     .addOnFailureListener {
-                        showOverlay("TAXI ASSIST\nОшибка распознавания экрана")
+                        showOverlay("TAXI ASSIST\nОшибка OCR — заказ не рассчитан")
                     }
                     .addOnCompleteListener {
                         bitmap.recycle()
@@ -120,7 +122,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
             override fun onFailure(errorCode: Int) {
                 ocrInProgress = false
-                showOverlay("TAXI ASSIST\nНе удалось получить экран (код $errorCode)")
+                showOverlay("TAXI ASSIST\nНе удалось прочитать экран (код $errorCode)")
             }
         }
 
@@ -132,15 +134,38 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             }
         } catch (_: Exception) {
             ocrInProgress = false
-            showOverlay("TAXI ASSIST\nЗахват экрана недоступен на этом устройстве")
+            showOverlay("TAXI ASSIST\nЗахват экрана недоступен")
         }
+    }
+
+    private fun buildOcrSummary(text: String): String {
+        if (text.isBlank()) return "TAXI ASSIST\nOCR не получил текст карточки"
+        val distance = Regex("""(?i)(\\d+(?:[.,]\\d+)?)\\s*км""").find(text)?.groupValues?.get(1)
+        val minutes = Regex("""(?i)(\\d+)\\s*мин""").find(text)?.groupValues?.get(1)
+        val multiplier = Regex("""(?i)[xх×]\\s*(\\d+(?:[.,]\\d+)?)""").find(text)?.groupValues?.get(1)
+        val tariff = when {
+            text.contains("Комфорт+", ignoreCase = true) -> "Комфорт+"
+            text.contains("Комфорт", ignoreCase = true) -> "Комфорт"
+            text.contains("Эконом", ignoreCase = true) -> "Эконом"
+            else -> null
+        }
+        val rating = Regex("""(?i)(?:★|рейтинг)?\\s*(4[.,]\\d{1,2}|5[.,]0{1,2})""").find(text)?.groupValues?.get(1)
+        val details = listOfNotNull(
+            distance?.let { "Подача $it км" },
+            minutes?.let { "$it мин" },
+            tariff,
+            multiplier?.let { "×$it" },
+            rating?.let { "★$it" }
+        )
+        val summary = if (details.isEmpty()) "Карточка найдена, поля не извлечены" else details.joinToString(" • ")
+        return "TAXI ASSIST  •  OCR\n$summary\nЦена не найдена — прибыль не рассчитываю"
     }
 
     private fun formatFare(fare: Double, source: String): String {
         val formatted = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
             maximumFractionDigits = 0
         }.format(fare)
-        return "TAXI ASSIST  •  ЯНДЕКС ПРО\nЦена в карточке: $formatted ₽\n$source\nМаршрут и чистый доход: ожидают распознавания"
+        return "TAXI ASSIST  •  ЗАКАЗ\nЦена: $formatted ₽ • $source\nПроверяю маршрут и удержания"
     }
 
     private fun collectText(node: AccessibilityNodeInfo, out: MutableList<String>) {
@@ -163,16 +188,22 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         if (view == null) {
             view = TextView(this).apply {
                 setTextColor(Color.WHITE)
-                textSize = 13f
+                textSize = 11f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setPadding(18, 13, 18, 13)
-                setBackgroundColor(Color.rgb(21, 38, 61))
-                elevation = 12f
+                setPadding(12, 8, 12, 8)
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(158, 12, 18, 30))
+                    cornerRadius = 16f
+                    setStroke(1, Color.argb(65, 255, 255, 255))
+                }
+                alpha = 0.92f
+                maxLines = 3
                 isClickable = false
                 isFocusable = false
+                setShadowLayer(1.5f, 0f, 1f, Color.BLACK)
             }
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -180,8 +211,10 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = 72
+                gravity = Gravity.TOP
+                x = 0
+                y = 38
+                width = (resources.displayMetrics.widthPixels * 0.82f).toInt()
             }
             try {
                 wm.addView(view, params)
@@ -192,7 +225,10 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 return
             }
         }
-        view.text = message
+        if (message != lastOverlayMessage) {
+            view.text = message
+            lastOverlayMessage = message
+        }
     }
 
     private fun hideOverlay() {
@@ -205,6 +241,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             // Permission can be revoked while the service is active.
         }
         overlay = null
+        lastOverlayMessage = ""
     }
 
     override fun onInterrupt() = hideOverlay()
@@ -218,6 +255,6 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     companion object {
         private const val TARGET_PACKAGE = "ru.yandex.taximeter"
         private const val MAX_CONTENT_LENGTH = 5000
-        private const val OCR_INTERVAL_MS = 1500L
+        private const val OCR_INTERVAL_MS = 1200L
     }
 }
