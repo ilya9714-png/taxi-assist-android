@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
-import android.hardware.HardwareBuffer
 import android.os.Build
 import android.provider.Settings
 import android.view.Display
@@ -212,9 +211,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         hideOverlay()
-        if (::textRecognizer.isInitialized) {
-            textRecognizer.close()
-        }
+        textRecognizer.close()
         super.onDestroy()
     }
 
