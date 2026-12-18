@@ -41,12 +41,14 @@ data class OfferRoute(
     val tripKm: Double,
     val tripMinutes: Int,
     val multiplier: Double,
-    val tariffName: String
+    val tariffName: String,
+    val paidPickupRub: Double = 0.0
 ) {
     init {
         require(pickupKm >= 0.0 && tripKm > 0.0)
         require(pickupMinutes >= 0 && tripMinutes > 0)
         require(multiplier > 0.0)
+        require(paidPickupRub >= 0.0)
     }
 }
 
@@ -72,7 +74,7 @@ object TariffForecastEngine {
             route.pickupKm * rates.pickupPerKmRub +
             route.pickupMinutes * rates.pickupPerMinuteRub
         // Multiplier is applied exactly once to the fare component.
-        val fare = max(rates.minimumFareRub, tripBase * route.multiplier)
+        val fare = max(rates.minimumFareRub, tripBase * route.multiplier) + route.paidPickupRub
         val yandex = fare * rates.yandexCommissionRate
         val park = fare * rates.parkCommissionRate
         val tax = fare * rates.taxRate
