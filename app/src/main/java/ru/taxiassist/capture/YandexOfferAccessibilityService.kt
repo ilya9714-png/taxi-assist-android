@@ -209,23 +209,42 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     }
 
     private fun extractOfferAddresses(text: String): Pair<String, String>? {
-        val lines = text.lines().map { it.trim() }.filter { it.isNotBlank() }
-        fun addressFor(label: Char): String? {
+        val lines = text.lines().map { it.trim() }
+            .filter { it.length >= 5 }
+            .filterNot { line ->
+                line.matches(Regex("""(?i)^(?:комфорт\\+?|эконом|экспресс|\\d+(?:[.,]\\d+)?\\s*км|\\d+\\s*мин|[xх×]\\s*\\d+(?:[.,]\\d+)?)$"""))
+            }
+
+        fun markedAddress(label: Char): String? {
             for (index in lines.indices) {
                 val line = lines[index]
                 val first = line.firstOrNull()?.uppercaseChar() ?: continue
                 if (first != label && !(label == 'A' && first == 'А') && !(label == 'B' && first == 'Б')) continue
                 val inline = line.drop(1).trim().trimStart(':', '.', ')', '-')
                 val value = if (inline.length >= 5) inline else lines.getOrNull(index + 1)?.trim().orEmpty()
-                if (value.length >= 5 && !value.matches(Regex("""(?i)^[АБAB]$"""))) {
-                    return "Москва, " + value
-                }
+                if (looksLikeAddress(value)) return "Москва, " + value
             }
             return null
         }
-        val a = addressFor('A') ?: return null
-        val b = addressFor('B') ?: return null
-        return a to b
+        val markedA = markedAddress('A')
+        val markedB = markedAddress('B')
+        if (markedA != null && markedB != null && markedA != markedB) return markedA to markedB
+
+        // Yandex Pro often exposes route stops as plain text without A/B markers.
+        val addressLines = lines.filter(::looksLikeAddress)
+            .map { it.removePrefix("Москва,").trim() }
+            .distinct()
+        if (addressLines.size >= 2) {
+            return "Москва, " + addressLines[0] to "Москва, " + addressLines[1]
+        }
+        return null
+    }
+
+    private fun looksLikeAddress(value: String): Boolean {
+        val streetPattern = Regex(
+            """(?i)(улиц|\\bул\\.?|бульвар|\\bб-р\\b|шоссе|проспект|\\bпр-т\\b|проезд|переулок|набережн|хорд|площадь|аллея|тупик|\\bвладен|\\bвл\\.?\\s*\\d)"""
+        )
+        return value.length >= 7 && streetPattern.containsMatchIn(value)
     }
 
     private fun buildOcrSummary(text: String): String {
