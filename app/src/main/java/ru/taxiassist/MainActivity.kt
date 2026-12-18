@@ -45,6 +45,8 @@ import kotlinx.coroutines.launch
 import ru.taxiassist.core.FinancialEngine
 import ru.taxiassist.core.OrderFinancialInput
 import ru.taxiassist.core.ShiftCostSettings
+import ru.taxiassist.core.TariffRates
+import ru.taxiassist.core.TariffRateStore
 import ru.taxiassist.data.OrderEntity
 import ru.taxiassist.data.TaxiDatabase
 import java.text.NumberFormat
@@ -80,6 +82,14 @@ class MainActivity : ComponentActivity() {
                     var yandexFee by remember { mutableStateOf("0") }
                     var parkFee by remember { mutableStateOf("0") }
                     var tax by remember { mutableStateOf("0") }
+                    var tariffBase by remember { mutableStateOf("") }
+                    var tariffKm by remember { mutableStateOf("") }
+                    var tariffMinute by remember { mutableStateOf("") }
+                    var pickupKmRate by remember { mutableStateOf("0") }
+                    var pickupMinuteRate by remember { mutableStateOf("0") }
+                    var minimumFare by remember { mutableStateOf("") }
+                    var yandexRate by remember { mutableStateOf("") }
+                    var tariffSaveMessage by remember { mutableStateOf("Укажи ставки из тарифа Яндекс Про — без них прогноз не будет выдумывать цену.") }
                     var status by remember { mutableStateOf("COMPLETED") }
                     var message by remember { mutableStateOf("Все записи сохраняются на этом телефоне") }
                     val orders = remember { mutableStateListOf<OrderEntity>() }
@@ -96,6 +106,15 @@ class MainActivity : ComponentActivity() {
                     }
 
                     LaunchedEffect(Unit) {
+                        TariffRateStore.load(this@MainActivity)?.let { rates ->
+                            tariffBase = rates.baseFareRub.toString()
+                            tariffKm = rates.tripPerKmRub.toString()
+                            tariffMinute = rates.tripPerMinuteRub.toString()
+                            pickupKmRate = rates.pickupPerKmRub.toString()
+                            pickupMinuteRate = rates.pickupPerMinuteRub.toString()
+                            minimumFare = rates.minimumFareRub.toString()
+                            yandexRate = (rates.yandexCommissionRate * 100.0).toString()
+                        }
                         database.orderDao().observeRecent().collect { rows ->
                             orders.clear()
                             orders.addAll(rows)
@@ -246,6 +265,44 @@ class MainActivity : ComponentActivity() {
                                 colors = ButtonDefaults.buttonColors(containerColor = Accent)
                             ) { Text("Сохранить поездку", fontWeight = FontWeight.Bold) }
                             Text(message, style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+
+                        SectionCard(title = "Прогноз до принятия заказа", subtitle = "Заполни ставки тарифа Комфорт+ из условий Яндекс Про. Приложение применит коэффициент заказа один раз и покажет прогноз, а не будет ждать готовую цену.") {
+                            OutlinedTextField(value = tariffBase, onValueChange = { tariffBase = it }, label = { Text("Базовая стоимость, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = tariffKm, onValueChange = { tariffKm = it }, label = { Text("Стоимость поездки за 1 км, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = tariffMinute, onValueChange = { tariffMinute = it }, label = { Text("Стоимость поездки за 1 минуту, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = pickupKmRate, onValueChange = { pickupKmRate = it }, label = { Text("Подача за 1 км, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = pickupMinuteRate, onValueChange = { pickupMinuteRate = it }, label = { Text("Подача за 1 минуту, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = minimumFare, onValueChange = { minimumFare = it }, label = { Text("Минимальная стоимость, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = yandexRate, onValueChange = { yandexRate = it }, label = { Text("Комиссия Яндекса, %") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+                            Text("Парк: 6% • Налог: 6% • Точка Б: 4% • Топливо и фиксированные расходы — по настройкам смены. Эти значения можно уточнить отдельно.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Button(
+                                onClick = {
+                                    fun number(v: String) = v.replace(',', '.').toDoubleOrNull()
+                                    val values = listOf(tariffBase, tariffKm, tariffMinute, pickupKmRate, pickupMinuteRate, minimumFare, yandexRate).map(::number)
+                                    if (values.any { it == null } || values.any { it!! < 0.0 }) {
+                                        tariffSaveMessage = "Заполни все ставки числами. Нулевые ставки подачи допустимы."
+                                    } else {
+                                        val rates = TariffRates(
+                                            baseFareRub = values[0]!!,
+                                            tripPerKmRub = values[1]!!,
+                                            tripPerMinuteRub = values[2]!!,
+                                            pickupPerKmRub = values[3]!!,
+                                            pickupPerMinuteRub = values[4]!!,
+                                            minimumFareRub = values[5]!!,
+                                            yandexCommissionRate = values[6]!! / 100.0
+                                        )
+                                        tariffSaveMessage = if (TariffRateStore.save(this@MainActivity, rates)) {
+                                            "✓ Ставки сохранены на телефоне. Прогноз будет использовать эти параметры."
+                                        } else {
+                                            "Не удалось сохранить: проверь базовую цену, цену за км и минимальную стоимость."
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)
+                            ) { Text("Сохранить ставки тарифа") }
+                            Text(tariffSaveMessage, color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
 
                         SectionCard(title = "Экономика смены", subtitle = "Параметры расчёта сейчас заданы по твоим исходным оценкам.") {
