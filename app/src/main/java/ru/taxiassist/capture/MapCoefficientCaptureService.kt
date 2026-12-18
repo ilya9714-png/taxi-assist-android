@@ -46,7 +46,7 @@ class MapCoefficientCaptureService : Service() {
         startForeground(NOTIFICATION_ID, notification())
         val resultCode = intent?.getIntExtra(EXTRA_RESULT, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
         val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
-            else @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
+            else intent?.getParcelableExtra<Intent>(EXTRA_DATA)
         if (resultCode != Activity.RESULT_OK || data == null) { stopSelf(); return START_NOT_STICKY }
         startCapture(resultCode, data)
         return START_NOT_STICKY
