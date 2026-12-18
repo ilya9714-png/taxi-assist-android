@@ -17,15 +17,17 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import ru.taxiassist.core.OfferRoute
+import ru.taxiassist.core.OfferDetailsParser
+import ru.taxiassist.core.OfflineRussianOcr
 import ru.taxiassist.core.DrivingRouteLookup
 import ru.taxiassist.core.TariffForecastEngine
 import ru.taxiassist.core.TariffRateStore
 import java.text.NumberFormat
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Reads Yandex Pro offer text through Accessibility first, then uses on-device OCR.
@@ -34,10 +36,7 @@ import java.util.Locale
 class YandexOfferAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var overlay: TextView? = null
-    private val textRecognizer by lazy {
-        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    }
-    private var ocrInProgress = false
+private var ocrInProgress = false
     private var lastOcrAt = 0L
     private var lastOverlayMessage = ""
     private var routeRequestInProgress = false
@@ -110,20 +109,20 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                     return
                 }
 
-                textRecognizer.process(InputImage.fromBitmap(bitmap, 0))
-                    .addOnSuccessListener { result ->
-                        val recognizedText = result.text.take(MAX_CONTENT_LENGTH)
-                        // OCR and Accessibility must feed the same offer parser and forecast path.
-                        // A visible fare must never short-circuit the A/B route and net-profit estimate.
-                        processRecognizedOffer(recognizedText)
-                    }
-                    .addOnFailureListener {
-                        showOverlay("TAXI ASSIST\nОшибка OCR — заказ не рассчитан")
-                    }
-                    .addOnCompleteListener {
-                        bitmap.recycle()
+                CoroutineScope(Dispatchers.IO).launch {
+                    val recognizedText = runCatching {
+                        OfflineRussianOcr.recognizeBitmap(this@YandexOfferAccessibilityService, bitmap)
+                    }.getOrElse { "Ошибка русского OCR: ${it.message ?: "неизвестная ошибка"}" }
+                    bitmap.recycle()
+                    Handler(Looper.getMainLooper()).post {
+                        if (recognizedText.startsWith("Ошибка русского OCR:")) {
+                            showOverlay("TAXI ASSIST\\n$recognizedText")
+                        } else {
+                            processRecognizedOffer(recognizedText.take(MAX_CONTENT_LENGTH))
+                        }
                         ocrInProgress = false
                     }
+                }
             }
 
             override fun onFailure(errorCode: Int) {
@@ -145,79 +144,92 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     }
 
     private fun processRecognizedOffer(text: String) {
-        showOverlay(buildOcrSummary(text))
-        val pickupKm = Regex("""(?i)(\d+(?:[.,]\d+)?)\s*км""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
-        val pickupMinutes = Regex("""(?i)(\d+)\s*мин""").find(text)?.groupValues?.get(1)?.toIntOrNull()
-        val multiplier = Regex("""(?i)[xх×]\s*(\d+(?:[.,]\d+)?)""").find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
-        val paidPickupRub = Regex("""(?is)платн\w*\s+подач\w*[^0-9]{0,12}\+?\s*(\d+)\s*(?:₽|руб)""")
-            .find(text)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
-        val tariff = when {
-            text.contains("Комфорт+", ignoreCase = true) -> "Комфорт+"
-            text.contains("Комфорт", ignoreCase = true) -> "Комфорт"
-            text.contains("Эконом", ignoreCase = true) -> "Эконом"
-            else -> null
+        if (text.isBlank()) {
+            showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\\nНе удалось прочитать текст карточки")
+            return
+        }
+        val parsed = OfferDetailsParser.parse(text)
+        val pickupKm = parsed.pickupKm ?: Regex("""(?i)(\\d+(?:[.,]\\d+)?)\\s*км""")
+            .find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+        val pickupMinutes = parsed.pickupMinutes ?: Regex("""(?i)(\\d+)\\s*мин""")
+            .find(text)?.groupValues?.get(1)?.toIntOrNull()
+        val selectedTariff = getSharedPreferences("taxi-assist-settings", MODE_PRIVATE)
+            .getString("tariff", "Комфорт+") ?: "Комфорт+"
+        val tariff = parsed.tariff?.title ?: selectedTariff
+        val multiplier = parsed.surgeMultiplier ?: 1.0
+        val paidPickupRub = parsed.destinationSurchargeRub ?: 0.0
+        val addressPair = if (parsed.pickupAddress != null && parsed.destinationAddress != null) {
+            ("Москва, " + parsed.pickupAddress) to ("Москва, " + parsed.destinationAddress)
+        } else extractOfferAddresses(text)
+        if (pickupKm == null || pickupMinutes == null) {
+            showOverlay("TAXI ASSIST  •  OCR РАБОТАЕТ\\nПодача и время не распознаны — не буду придумывать цифры.")
+            return
+        }
+        if (addressPair == null) {
+            showOverlay("TAXI ASSIST  •  OCR РАБОТАЕТ\\nПодача $pickupKm км • $pickupMinutes мин\\nАдреса А–Б не распознаны. Увеличь карточку заказа.")
+            return
         }
         val rates = TariffRateStore.load(this)
-        val addresses = extractOfferAddresses(text)
-        if (pickupKm == null || pickupMinutes == null || multiplier == null || tariff == null ||
-            rates == null || addresses == null) return
-
-        val key = addresses.first + "|" + addresses.second + "|" + pickupKm + "|" + pickupMinutes + "|" + multiplier + "|" + tariff + "|" + paidPickupRub
+        if (rates == null) {
+            showOverlay("TAXI ASSIST\\nНе удалось загрузить тарифные ставки")
+            return
+        }
+        val key = addressPair.first + "|" + addressPair.second + "|" + pickupKm + "|" +
+            pickupMinutes + "|" + multiplier + "|" + tariff + "|" + paidPickupRub
         if (key == lastRouteRequestKey) return
         if (routeRequestInProgress) {
-            // Accessibility and OCR can report the same card repeatedly. Ignore duplicates,
-            // but retain the newest different card and process it after the active lookup.
             pendingOfferText = text
             return
         }
         routeRequestInProgress = true
         lastRouteRequestKey = key
-        showOverlay("TAXI ASSIST  •  СТРОЮ МАРШРУТ\nСчитаю расстояние А–Б и прогноз стоимости…")
+        showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\\nА–Б распознаны • подача $pickupKm км / $pickupMinutes мин\\nОбновляю тарифы Яндекса и строю маршрут…")
 
-        DrivingRouteLookup.estimate(this, addresses.first, addresses.second) { result ->
-            Handler(Looper.getMainLooper()).post {
-                routeRequestInProgress = false
-                result.fold(
-                    onSuccess = { route ->
-                        val forecast = runCatching {
-                            TariffForecastEngine.calculate(
-                                OfferRoute(
-                                    pickupKm = pickupKm,
-                                    pickupMinutes = pickupMinutes,
-                                    tripKm = route.distanceKm,
-                                    tripMinutes = route.durationMinutes,
-                                    multiplier = multiplier,
-                                    tariffName = tariff,
-                                    paidPickupRub = paidPickupRub
-                                ),
-                                rates
-                            )
-                        }.getOrNull()
-                        if (forecast == null) {
-                            showOverlay("TAXI ASSIST\nНе удалось рассчитать прогноз — проверь ставки тарифа")
-                        } else {
-                            val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
-                                maximumFractionDigits = 0
+        CoroutineScope(Dispatchers.IO).launch {
+            TariffRateStore.refreshPublicMoscowRates(this@YandexOfferAccessibilityService)
+            val currentRates = TariffRateStore.load(this@YandexOfferAccessibilityService) ?: rates
+            DrivingRouteLookup.estimate(this@YandexOfferAccessibilityService,
+                addressPair.first, addressPair.second) { result ->
+                Handler(Looper.getMainLooper()).post {
+                    routeRequestInProgress = false
+                    result.fold(
+                        onSuccess = { route ->
+                            val forecast = runCatching {
+                                TariffForecastEngine.calculate(
+                                    OfferRoute(pickupKm, pickupMinutes, route.distanceKm,
+                                        route.durationMinutes, multiplier, tariff, paidPickupRub),
+                                    currentRates
+                                )
+                            }.getOrNull()
+                            if (forecast == null) {
+                                showOverlay("TAXI ASSIST\\nНе удалось рассчитать прогноз по текущим ставкам")
+                            } else {
+                                val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
+                                    maximumFractionDigits = 0
+                                }
+                                val hourlyNet = if (forecast.totalMinutes > 0)
+                                    forecast.driverNetRub * 60.0 / forecast.totalMinutes else 0.0
+                                val verdict = if (hourlyNet >= 833.0) "БРАТЬ" else "ПРОПУСТИТЬ"
+                                val updatedAt = TariffRateStore.publicRatesUpdatedAt(this@YandexOfferAccessibilityService)
+                                val rateStatus = if (updatedAt > 0L) "Тариф Яндекса обновлён" else "Публичные ставки из кэша"
+                                showOverlay(
+                                    "TAXI ASSIST  •  ПРОГНОЗ\\nРЕШЕНИЕ: $verdict\\n" +
+                                        "Пассажиру ≈ ${money.format(forecast.passengerFareRub)} ₽\\n" +
+                                        "Тебе чистыми ≈ ${money.format(forecast.driverNetRub)} ₽\\n" +
+                                        "${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин • $tariff\\n" +
+                                        "$rateStatus • коэффициент ${if (parsed.surgeMultiplier == null) "×1,0 (не показан)" else "×$multiplier"}"
+                                )
                             }
-                            showOverlay(
-                                "TAXI ASSIST  •  ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ\n" +
-                                    (if (forecast.driverNetRub > 0) "РЕКОМЕНДАЦИЯ: БРАТЬ*\n" else "РЕКОМЕНДАЦИЯ: НЕ БРАТЬ*\n") +
-                                    "Пассажиру ≈ " + money.format(forecast.passengerFareRub) + " ₽\n" +
-                                    "Тебе чистыми ≈ " + money.format(forecast.driverNetRub) + " ₽\n" +
-                                    (if (paidPickupRub > 0) "Платная подача: +" + money.format(paidPickupRub) + " ₽\n" else "") +
-                                    money.format(forecast.totalKm) + " км • " + forecast.totalMinutes + " мин • маршрут OSM\n*По введённым ставкам; решение предварительное"
-                            )
+                        },
+                        onFailure = {
+                            showOverlay("TAXI ASSIST\\nНе построен маршрут А–Б: ${it.message ?: "проверь адреса"}")
+                            lastRouteRequestKey = null
                         }
-                    },
-                    onFailure = {
-                        showOverlay("TAXI ASSIST\nНе удалось построить маршрут А–Б: " + (it.message ?: "ошибка адреса"))
-                        lastRouteRequestKey = null
-                    }
-                )
-                // Process a newer offer captured while this route was being resolved.
-                val pending = pendingOfferText
-                pendingOfferText = null
-                if (pending != null) processRecognizedOffer(pending)
+                    )
+                    val pending = pendingOfferText
+                    pendingOfferText = null
+                    if (pending != null) processRecognizedOffer(pending)
+                }
             }
         }
     }
@@ -426,7 +438,6 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         hideOverlay()
-        textRecognizer.close()
         super.onDestroy()
     }
 
