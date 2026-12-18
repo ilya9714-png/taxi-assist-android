@@ -12,6 +12,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Display
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -203,7 +204,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                                     "Пассажиру ≈ " + money.format(forecast.passengerFareRub) + " ₽\n" +
                                     "Тебе чистыми ≈ " + money.format(forecast.driverNetRub) + " ₽\n" +
                                     (if (paidPickupRub > 0) "Платная подача: +" + money.format(paidPickupRub) + " ₽\n" else "") +
-                                    money.format(forecast.totalKm) + " км • " + forecast.totalMinutes + " мин • маршрут OSM"
+                                    money.format(forecast.totalKm) + " км • " + forecast.totalMinutes + " мин • маршрут OSM\\n*По введённым ставкам; плашку можно двигать"
                             )
                         }
                     },
@@ -346,11 +347,11 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setPadding(12, 8, 12, 8)
                 background = GradientDrawable().apply {
-                    setColor(Color.argb(118, 12, 18, 30))
+                    setColor(Color.argb(58, 12, 18, 30))
                     cornerRadius = 16f
                     setStroke(1, Color.argb(65, 255, 255, 255))
                 }
-                alpha = 0.82f
+                alpha = 0.96f
                 maxLines = 4
                 isClickable = false
                 isFocusable = false
@@ -361,14 +362,36 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP
                 x = 0
                 y = 38
-                width = (resources.displayMetrics.widthPixels * 0.82f).toInt()
+                width = (resources.displayMetrics.widthPixels * 0.92f).toInt()
+            }
+            var downRawX = 0f
+            var downRawY = 0f
+            var startX = 0
+            var startY = 0
+            view.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downRawX = event.rawX
+                        downRawY = event.rawY
+                        startX = params.x
+                        startY = params.y
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        params.x = startX + (event.rawX - downRawX).toInt()
+                        params.y = (startY + (event.rawY - downRawY).toInt()).coerceAtLeast(0)
+                        runCatching { wm.updateViewLayout(view, params) }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+                    else -> false
+                }
             }
             try {
                 wm.addView(view, params)
