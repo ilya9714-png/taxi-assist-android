@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.media.projection.MediaProjectionManager
+import ru.taxiassist.capture.MapCoefficientCaptureService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -89,6 +91,16 @@ class MainActivity : ComponentActivity() {
             ) else lightColorScheme(primary = Orange, onPrimary = Color.White, background = CanvasColor,
                 surface = CardWhite, onSurface = Ink, onSurfaceVariant = Muted, secondary = Yellow)) {
                 var tab by remember { mutableStateOf("home") }
+                val mapCaptureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                    if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+                        val captureIntent = Intent(this@MainActivity, MapCoefficientCaptureService::class.java).apply {
+                            action = MapCoefficientCaptureService.ACTION_START
+                            putExtra(MapCoefficientCaptureService.EXTRA_RESULT, result.resultCode)
+                            putExtra(MapCoefficientCaptureService.EXTRA_DATA, result.data)
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(captureIntent) else startService(captureIntent)
+                    }
+                }
                 var accessibilityEnabled by remember { mutableStateOf(false) }
                 var overlayAllowed by remember { mutableStateOf(false) }
                 DisposableEffect(this@MainActivity) {
@@ -213,7 +225,10 @@ class MainActivity : ComponentActivity() {
                                 commission, { commission = it; prefs.edit().putString("yandexCommission", it).apply() },
                                 accessibilityEnabled, overlayAllowed,
                                 { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                                { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) }
+                                { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) },
+                                { val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                                    mapCaptureLauncher.launch(manager.createScreenCaptureIntent()) },
+                                { startService(Intent(this@MainActivity, MapCoefficientCaptureService::class.java).setAction(MapCoefficientCaptureService.ACTION_STOP)) }
                             )
                         }
                     }
@@ -545,7 +560,7 @@ class MainActivity : ComponentActivity() {
     fuelConsumption: String, setFuelConsumption: (String) -> Unit, destinationFee: String, setDestinationFee: (String) -> Unit,
     plannedOrders: String, setPlannedOrders: (String) -> Unit, commission: String, setCommission: (String) -> Unit,
     accessibilityEnabled: Boolean, overlayAllowed: Boolean,
-    accessibility: () -> Unit, overlay: () -> Unit) {
+    accessibility: () -> Unit, overlay: () -> Unit, startMapScan: () -> Unit, stopMapScan: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Настройки", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
         SoftCard {
@@ -565,8 +580,10 @@ class MainActivity : ComponentActivity() {
             }
             Text(if (overlayAllowed) "Статус: показ поверх окон разрешён" else "Статус: нет разрешения на плашку",
                 color = if (overlayAllowed) Green else Orange, style = MaterialTheme.typography.labelSmall)
+            Button(onClick = startMapScan, enabled = overlayAllowed, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) { Text("Разрешить захват экрана и включить сканер") }
+            OutlinedButton(onClick = stopMapScan, modifier = Modifier.fillMaxWidth()) { Text("Остановить сканер") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text("3. Вернись в Taxi Assist и открой Яндекс Про. Плашка появляется только если Android отдаёт приложению текст карточки. Если Яндекс рисует часть карточки как изображение или карту без доступного текста, автоматическое чтение этих элементов не сработает — используй загрузку скриншота в тренажёре.",
+            Text("3. Сканер карты запрашивает системное разрешение Android на захват экрана. Изображение обрабатывается локально: видео не сохраняется и не отправляется на сервер.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         SoftCard {
