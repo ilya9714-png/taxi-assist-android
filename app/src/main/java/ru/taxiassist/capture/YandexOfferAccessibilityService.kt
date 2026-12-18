@@ -212,7 +212,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         val lines = text.lines().map { it.trim() }
             .filter { it.length >= 5 }
             .filterNot { line ->
-                line.matches(Regex("""(?i)^(?:комфорт\\+?|эконом|экспресс|\\d+(?:[.,]\\d+)?\\s*км|\\d+\\s*мин|[xх×]\\s*\\d+(?:[.,]\\d+)?)$"""))
+                line.matches(Regex("""(?i)^(?:комфорт\+?|эконом|экспресс|\d+(?:[.,]\d+)?\s*км|\d+\s*мин|[xх×]\s*\d+(?:[.,]\d+)?)$"""))
             }
 
         fun markedAddress(label: Char): String? {
@@ -242,7 +242,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     private fun looksLikeAddress(value: String): Boolean {
         val streetPattern = Regex(
-            """(?i)(улиц|\\bул\\.?|бульвар|\\bб-р\\b|шоссе|проспект|\\bпр-т\\b|проезд|переулок|набережн|хорд|площадь|аллея|тупик|\\bвладен|\\bвл\\.?\\s*\\d)"""
+            """(?i)(улиц|\bул\.?|бульвар|\bб-р\b|шоссе|проспект|\bпр-т\b|проезд|переулок|набережн|хорд|площадь|аллея|тупик|\bвладен|\bвл\.?\s*\d)"""
         )
         return value.length >= 7 && streetPattern.containsMatchIn(value)
     }
