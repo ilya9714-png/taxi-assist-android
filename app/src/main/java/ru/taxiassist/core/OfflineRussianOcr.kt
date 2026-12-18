@@ -17,6 +17,21 @@ import java.io.File
  * Images are enlarged and contrast-normalized before OCR; no image or text leaves the device.
  */
 object OfflineRussianOcr {
+    /** Runs the bundled Russian Tesseract model directly on an in-memory screen capture. */
+    suspend fun recognizeBitmap(context: Context, bitmap: Bitmap): String = withContext(Dispatchers.IO) {
+        val temp = File(context.cacheDir, "taxi-ocr-${System.nanoTime()}.jpg")
+        try {
+            temp.outputStream().use { output ->
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)) {
+                    "Не удалось подготовить снимок для русского OCR"
+                }
+            }
+            recognize(context, temp)
+        } finally {
+            temp.delete()
+        }
+    }
+
     suspend fun recognize(context: Context, imageFile: File): String = withContext(Dispatchers.IO) {
         val tessDir = File(context.filesDir, "tesseract")
         val dataDir = File(tessDir, "tessdata")
