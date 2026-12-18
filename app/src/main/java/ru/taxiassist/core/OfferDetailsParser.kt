@@ -1,5 +1,12 @@
 package ru.taxiassist.core
 
+/** Tariff labels used by the offer parser and UI. */
+enum class TaxiTariff(val title: String) {
+    ECONOMY("Эконом"),
+    COMFORT("Комфорт"),
+    COMFORT_PLUS("Комфорт+")
+}
+
 /** Parses visible Yandex Pro text. Missing values remain null; pickup ETA is never mistaken for trip distance. */
 data class ParsedOfferDetails(
     val pickupKm: Double? = null,
