@@ -33,10 +33,10 @@ class TariffForecastEngineTest {
             rates
         )
         // (100 + 10*30 + 20*5 + 2*10 + 6*2) * 1.85 = 984.2
-        assertEquals(1009.4, result.passengerFareRub, 0.001)
+        assertEquals(984.2, result.passengerFareRub, 0.001)
         assertEquals(196.84, result.yandexCommissionRub, 0.001)
         assertEquals(59.052, result.parkCommissionRub, 0.001)
-        assertEquals(60.564, result.taxRub, 0.001)
+        assertEquals(59.052, result.taxRub, 0.001)
         assertEquals(39.368, result.pointBFeeRub, 0.001)
         assertEquals(60.0, result.fuelRub, 0.001)
         assertEquals(100.0, result.fixedCostsRub, 0.001)
