@@ -19,7 +19,6 @@ import android.widget.TextView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import ru.taxiassist.core.OfferFareParser
 import ru.taxiassist.core.OfferRoute
 import ru.taxiassist.core.DrivingRouteLookup
 import ru.taxiassist.core.TariffForecastEngine
