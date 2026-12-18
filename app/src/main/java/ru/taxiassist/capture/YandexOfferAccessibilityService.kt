@@ -315,12 +315,12 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setPadding(12, 8, 12, 8)
                 background = GradientDrawable().apply {
-                    setColor(Color.argb(158, 12, 18, 30))
+                    setColor(Color.argb(118, 12, 18, 30))
                     cornerRadius = 16f
                     setStroke(1, Color.argb(65, 255, 255, 255))
                 }
-                alpha = 0.92f
-                maxLines = 3
+                alpha = 0.82f
+                maxLines = 4
                 isClickable = false
                 isFocusable = false
                 setShadowLayer(1.5f, 0f, 1f, Color.BLACK)
