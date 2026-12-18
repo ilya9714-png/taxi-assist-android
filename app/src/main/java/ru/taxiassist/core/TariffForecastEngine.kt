@@ -20,7 +20,9 @@ data class TariffRates(
     val taxRate: Double = 0.06,
     val pointBFeeRate: Double = 0.04,
     val fuelPerKmRub: Double = 1700.0 / 300.0,
-    val fixedCostPerOrderRub: Double = 423.0
+    val fixedCostPerOrderRub: Double = 423.0,
+    val includedTripKm: Double = 0.0,
+    val includedTripMinutes: Int = 0
 ) {
     fun isConfigured(): Boolean =
         baseFareRub > 0.0 && tripPerKmRub > 0.0 &&
@@ -28,11 +30,11 @@ data class TariffRates(
             yandexCommissionRate in 0.0..0.5 &&
             parkCommissionRate in 0.0..0.5 && taxRate in 0.0..0.2 &&
             pointBFeeRate in 0.0..0.2 && fuelPerKmRub >= 0.0 &&
-            fixedCostPerOrderRub >= 0.0 &&
+            fixedCostPerOrderRub >= 0.0 && includedTripKm >= 0.0 && includedTripMinutes >= 0 &&
             listOf(baseFareRub, tripPerKmRub, tripPerMinuteRub, pickupPerKmRub,
                 pickupPerMinuteRub, minimumFareRub, yandexCommissionRate,
                 parkCommissionRate, taxRate, pointBFeeRate, fuelPerKmRub,
-                fixedCostPerOrderRub).all { it.isFinite() && it >= 0.0 }
+                fixedCostPerOrderRub, includedTripKm.toDouble()).all { it.isFinite() && it >= 0.0 }
 }
 
 data class OfferRoute(
@@ -69,8 +71,8 @@ object TariffForecastEngine {
     fun calculate(route: OfferRoute, rates: TariffRates): FareForecast {
         require(rates.isConfigured()) { "Tariff rates are not configured" }
         val tripBase = rates.baseFareRub +
-            route.tripKm * rates.tripPerKmRub +
-            route.tripMinutes * rates.tripPerMinuteRub +
+            max(0.0, route.tripKm - rates.includedTripKm) * rates.tripPerKmRub +
+            max(0, route.tripMinutes - rates.includedTripMinutes) * rates.tripPerMinuteRub +
             route.pickupKm * rates.pickupPerKmRub +
             route.pickupMinutes * rates.pickupPerMinuteRub
         // Multiplier is applied exactly once to the fare component.
@@ -108,7 +110,19 @@ object TariffRateStore {
 
     fun load(context: Context): TariffRates? {
         val p = prefs(context)
-        if (!p.getBoolean("configured", false)) return null
+        if (!p.getBoolean("configured", false)) {
+            // Official Yandex Go Moscow Comfort+ passenger tariff: 269 ₽ includes 1 km and 3 min;
+            // subsequent distance/time are capped at 18 ₽/km and 18 ₽/min.
+            // These are passenger-facing public maxima, not a guaranteed driver payout.
+            return TariffRates(
+                baseFareRub = 269.0, tripPerKmRub = 18.0, tripPerMinuteRub = 18.0,
+                pickupPerKmRub = 0.0, pickupPerMinuteRub = 0.0, minimumFareRub = 269.0,
+                yandexCommissionRate = 0.2542, parkCommissionRate = 0.06,
+                taxRate = 0.06, pointBFeeRate = 0.04,
+                fuelPerKmRub = 1700.0 / 300.0, fixedCostPerOrderRub = 423.0,
+                includedTripKm = 1.0, includedTripMinutes = 3
+            )
+        }
         return TariffRates(
             baseFareRub = p.getFloat(PREFIX + "base", 0f).toDouble(),
             tripPerKmRub = p.getFloat(PREFIX + "km", 0f).toDouble(),
@@ -121,7 +135,9 @@ object TariffRateStore {
             taxRate = p.getFloat(PREFIX + "tax", 0.06f).toDouble(),
             pointBFeeRate = p.getFloat(PREFIX + "point_b", 0.04f).toDouble(),
             fuelPerKmRub = p.getFloat(PREFIX + "fuel", (1700.0 / 300.0).toFloat()).toDouble(),
-            fixedCostPerOrderRub = p.getFloat(PREFIX + "fixed", 423f).toDouble()
+            fixedCostPerOrderRub = p.getFloat(PREFIX + "fixed", 423f).toDouble(),
+            includedTripKm = p.getFloat(PREFIX + "included_km", 0f).toDouble(),
+            includedTripMinutes = p.getInt(PREFIX + "included_minutes", 0)
         )
     }
 
@@ -141,6 +157,8 @@ object TariffRateStore {
             .putFloat(PREFIX + "point_b", rates.pointBFeeRate.toFloat())
             .putFloat(PREFIX + "fuel", rates.fuelPerKmRub.toFloat())
             .putFloat(PREFIX + "fixed", rates.fixedCostPerOrderRub.toFloat())
+            .putFloat(PREFIX + "included_km", rates.includedTripKm.toFloat())
+            .putInt(PREFIX + "included_minutes", rates.includedTripMinutes)
             .commit()
     }
 }
