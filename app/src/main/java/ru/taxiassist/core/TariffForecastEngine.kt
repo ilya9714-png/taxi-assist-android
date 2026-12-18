@@ -3,6 +3,9 @@ package ru.taxiassist.core
 import android.content.Context
 import android.content.SharedPreferences
 import kotlin.math.max
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.TimeUnit
 
 /**
  * Editable local tariff model. Rates must be calibrated from the driver's actual Yandex tariff.
@@ -140,6 +143,72 @@ object TariffRateStore {
             includedTripMinutes = p.getInt(PREFIX + "included_minutes", 0)
         )
     }
+
+    /**
+     * Refresh public passenger tariff caps and official Moscow service commission.
+     * Park commission, tax, fuel and fixed shift costs remain the driver's own settings.
+     */
+    fun refreshPublicMoscowRates(context: Context, force: Boolean = false): Boolean {
+        val p = prefs(context)
+        val now = System.currentTimeMillis()
+        val last = p.getLong("public_refresh_at", 0L)
+        if (!force && now - last < TimeUnit.HOURS.toMillis(6)) return true
+        fun fetch(url: String): String {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 7000
+                readTimeout = 7000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 16) TaxiAssist/1.0")
+            }
+            return try {
+                connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } finally { connection.disconnect() }
+        }
+        fun plain(html: String): String = html
+            .replace(Regex("(?is)<script[^>]*>.*?</script>|<style[^>]*>.*?</style>"), " ")
+            .replace(Regex("(?s)<[^>]+>"), " ")
+            .replace("&nbsp;", " ").replace("&#160;", " ").replace("&amp;", "&")
+            .replace(Regex("\\s+"), " ")
+        return try {
+            val tariffText = plain(fetch("https://taxi.yandex.ru/moscow/tariff/comfortplus/"))
+            val commissionText = plain(fetch("https://pro.yandex.ru/ru-ru/moskva/knowledge-base/service-taxi/income-diff/comission"))
+            val minimum = Regex("Минимальная стоимость[^0-9]{0,100}([0-9]{2,4})\\s*₽", RegexOption.IGNORE_CASE)
+                .find(tariffText)?.groupValues?.get(1)?.toDoubleOrNull()
+                ?: throw IllegalStateException("Не найдена минимальная цена тарифа")
+            val perKm = Regex("Далее по городу[^0-9]{0,120}([0-9]+(?:[,.][0-9]+)?)\\s*₽\\s*/\\s*км", RegexOption.IGNORE_CASE)
+                .find(tariffText)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+                ?: throw IllegalStateException("Не найдена ставка за км")
+            val perMinute = Regex("Далее по городу[^0-9]{0,180}[0-9]+(?:[,.][0-9]+)?\\s*₽\\s*/\\s*км[^0-9]{0,40}([0-9]+(?:[,.][0-9]+)?)\\s*₽\\s*/\\s*мин", RegexOption.IGNORE_CASE)
+                .find(tariffText)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+                ?: perKm
+            val comfortSection = commissionText.substringAfter("«Комфорт»", commissionText)
+            val commission = Regex("([0-9]{1,2}[,.][0-9]{2})\\s*%", RegexOption.IGNORE_CASE)
+                .find(comfortSection)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+                ?: 25.42
+            val current = load(context) ?: return false
+            val refreshed = current.copy(
+                baseFareRub = minimum,
+                minimumFareRub = minimum,
+                tripPerKmRub = perKm,
+                tripPerMinuteRub = perMinute,
+                yandexCommissionRate = commission / 100.0,
+                includedTripKm = 1.0,
+                includedTripMinutes = 3
+            )
+            if (!refreshed.isConfigured()) return false
+            val saved = save(context, refreshed)
+            if (saved) p.edit().putLong("public_refresh_at", now)
+                .putString("public_tariff_source", "Yandex Go Moscow Comfort+")
+                .putString("public_commission_source", "Yandex Pro Moscow")
+                .apply()
+            saved
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun publicRatesUpdatedAt(context: Context): Long =
+        prefs(context).getLong("public_refresh_at", 0L)
 
     fun save(context: Context, rates: TariffRates): Boolean {
         if (!rates.isConfigured()) return false
