@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 class YandexOfferAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var overlay: TextView? = null
-private var ocrInProgress = false
+    private var ocrInProgress = false
     private var lastOcrAt = 0L
     private var lastOverlayMessage = ""
     private var routeRequestInProgress = false
@@ -145,13 +145,13 @@ private var ocrInProgress = false
 
     private fun processRecognizedOffer(text: String) {
         if (text.isBlank()) {
-            showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\\nНе удалось прочитать текст карточки")
+            showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\nНе удалось прочитать текст карточки")
             return
         }
         val parsed = OfferDetailsParser.parse(text)
-        val pickupKm = parsed.pickupKm ?: Regex("""(?i)(\\d+(?:[.,]\\d+)?)\\s*км""")
+        val pickupKm = parsed.pickupKm ?: Regex("""(?i)(\d+(?:[.,]\d+)?)\s*км""")
             .find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
-        val pickupMinutes = parsed.pickupMinutes ?: Regex("""(?i)(\\d+)\\s*мин""")
+        val pickupMinutes = parsed.pickupMinutes ?: Regex("""(?i)(\d+)\s*мин""")
             .find(text)?.groupValues?.get(1)?.toIntOrNull()
         val selectedTariff = getSharedPreferences("taxi-assist-settings", MODE_PRIVATE)
             .getString("tariff", "Комфорт+") ?: "Комфорт+"
@@ -162,16 +162,16 @@ private var ocrInProgress = false
             ("Москва, " + parsed.pickupAddress) to ("Москва, " + parsed.destinationAddress)
         } else extractOfferAddresses(text)
         if (pickupKm == null || pickupMinutes == null) {
-            showOverlay("TAXI ASSIST  •  OCR РАБОТАЕТ\\nПодача и время не распознаны — не буду придумывать цифры.")
+            showOverlay("TAXI ASSIST  •  OCR РАБОТАЕТ\nПодача и время не распознаны — не буду придумывать цифры.")
             return
         }
         if (addressPair == null) {
-            showOverlay("TAXI ASSIST  •  OCR РАБОТАЕТ\\nПодача $pickupKm км • $pickupMinutes мин\\nАдреса А–Б не распознаны. Увеличь карточку заказа.")
+            showOverlay("TAXI ASSIST  •  OCR РАБОТАЕТ\nПодача $pickupKm км • $pickupMinutes мин\nАдреса А–Б не распознаны. Увеличь карточку заказа.")
             return
         }
         val rates = TariffRateStore.load(this)
         if (rates == null) {
-            showOverlay("TAXI ASSIST\\nНе удалось загрузить тарифные ставки")
+            showOverlay("TAXI ASSIST\nНе удалось загрузить тарифные ставки")
             return
         }
         val key = addressPair.first + "|" + addressPair.second + "|" + pickupKm + "|" +
@@ -183,7 +183,7 @@ private var ocrInProgress = false
         }
         routeRequestInProgress = true
         lastRouteRequestKey = key
-        showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\\nА–Б распознаны • подача $pickupKm км / $pickupMinutes мин\\nОбновляю тарифы Яндекса и строю маршрут…")
+        showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\nА–Б распознаны • подача $pickupKm км / $pickupMinutes мин\nОбновляю тарифы Яндекса и строю маршрут…")
 
         CoroutineScope(Dispatchers.IO).launch {
             TariffRateStore.refreshPublicMoscowRates(this@YandexOfferAccessibilityService)
@@ -202,7 +202,7 @@ private var ocrInProgress = false
                                 )
                             }.getOrNull()
                             if (forecast == null) {
-                                showOverlay("TAXI ASSIST\\nНе удалось рассчитать прогноз по текущим ставкам")
+                                showOverlay("TAXI ASSIST\nНе удалось рассчитать прогноз по текущим ставкам")
                             } else {
                                 val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
                                     maximumFractionDigits = 0
@@ -213,16 +213,16 @@ private var ocrInProgress = false
                                 val updatedAt = TariffRateStore.publicRatesUpdatedAt(this@YandexOfferAccessibilityService)
                                 val rateStatus = if (updatedAt > 0L) "Тариф Яндекса обновлён" else "Публичные ставки из кэша"
                                 showOverlay(
-                                    "TAXI ASSIST  •  ПРОГНОЗ\\nРЕШЕНИЕ: $verdict\\n" +
-                                        "Пассажиру ≈ ${money.format(forecast.passengerFareRub)} ₽\\n" +
-                                        "Тебе чистыми ≈ ${money.format(forecast.driverNetRub)} ₽\\n" +
-                                        "${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин • $tariff\\n" +
+                                    "TAXI ASSIST  •  ПРОГНОЗ\nРЕШЕНИЕ: $verdict\n" +
+                                        "Пассажиру ≈ ${money.format(forecast.passengerFareRub)} ₽\n" +
+                                        "Тебе чистыми ≈ ${money.format(forecast.driverNetRub)} ₽\n" +
+                                        "${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин • $tariff\n" +
                                         "$rateStatus • коэффициент ${if (parsed.surgeMultiplier == null) "×1,0 (не показан)" else "×$multiplier"}"
                                 )
                             }
                         },
                         onFailure = {
-                            showOverlay("TAXI ASSIST\\nНе построен маршрут А–Б: ${it.message ?: "проверь адреса"}")
+                            showOverlay("TAXI ASSIST\nНе построен маршрут А–Б: ${it.message ?: "проверь адреса"}")
                             lastRouteRequestKey = null
                         }
                     )
