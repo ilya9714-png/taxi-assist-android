@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(value = minimumFare, onValueChange = { minimumFare = it }, label = { Text("Минимальная стоимость, ₽") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
                             OutlinedTextField(value = yandexRate, onValueChange = { yandexRate = it }, label = { Text("Комиссия Яндекса, %") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
                             Text("Парк: 6% • Налог: 6% • Точка Б: 4% • Топливо и фиксированные расходы — по настройкам смены. Эти значения можно уточнить отдельно.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Для маршрута А–Б адреса геокодируются на телефоне; координаты отправляются в OpenStreetMap OSRM для оценки километража и времени. Это предварительный маршрут, не официальный расчёт Яндекса.", color = Muted, style = MaterialTheme.typography.bodySmall)
                             Button(
                                 onClick = {
                                     fun number(v: String) = v.replace(',', '.').toDoubleOrNull()
