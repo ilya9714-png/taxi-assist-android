@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/ios-polish-auto-capture" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -49,10 +49,8 @@ jobs:
           if-no-files-found: error
 
   emulator-smoke-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      ANDROID_I_WANT_TCG: "yes"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -65,6 +63,18 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+      - name: Enable KVM acceleration when available
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM is accessible; hardware acceleration will be used."
+          else
+            echo "KVM is unavailable; leaving emulator acceleration defaults unchanged."
+          fi
       - name: Boot Android emulator, install app and capture screens
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -75,19 +85,26 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            set -euo pipefail
+            set -eu
             gradle assembleDebug testDebugUnitTest
             adb wait-for-device
             adb install -r app/build/outputs/apk/debug/app-debug.apk
+            mkdir -p emulator-screenshots
+            # Record the real form-entry test as well as the final tab walkthrough.
+            adb shell screenrecord --bit-rate 4000000 --time-limit 180 /sdcard/taxi-assist-demo.mp4 > emulator-screenshots/screenrecord.log 2>&1 &
+            RECORDER_PID=$!
+            sleep 2
+            gradle installDebug installDebugAndroidTest
+            adb shell am instrument -w -e class ru.taxiassist.ManualRideFlowTest ru.taxiassist.test/androidx.test.runner.AndroidJUnitRunner | tee emulator-screenshots/instrumentation.txt
+            grep -q "OK (1 test)" emulator-screenshots/instrumentation.txt
             adb shell am force-stop ru.taxiassist
             adb shell am start -W -n ru.taxiassist/.MainActivity
-            mkdir -p emulator-screenshots
             sleep 5
             adb shell pidof ru.taxiassist
             adb exec-out screencap -p > emulator-screenshots/01-home-top.png
             adb shell uiautomator dump /sdcard/window-top.xml
             adb pull /sdcard/window-top.xml emulator-screenshots/window-top.xml
-            grep -q "TAXI ASSIST" emulator-screenshots/window-top.xml
+            grep -q "Taxi Assist" emulator-screenshots/window-top.xml
             grep -q "Автоматическое чтение заказов" emulator-screenshots/window-top.xml
             adb shell input swipe 540 1500 540 500 450
             sleep 2
@@ -95,13 +112,35 @@ jobs:
             adb shell input swipe 540 1500 540 500 450
             sleep 2
             adb exec-out screencap -p > emulator-screenshots/03-home-bottom.png
-            adb shell uiautomator dump /sdcard/window.xml
-            adb pull /sdcard/window.xml emulator-screenshots/window.xml
-            adb logcat -d -t 4000 > emulator-screenshots/logcat.txt
-            if grep -E "FATAL EXCEPTION|Process: ru.taxiassist" emulator-screenshots/logcat.txt; then
-              echo "Application crash detected in logcat"
-              exit 1
-            fi
+            # Capture every bottom-navigation destination, returning to the top before each shot.
+            adb shell input swipe 540 450 540 1550 350
+            adb shell input tap 405 1740
+            sleep 2
+            adb exec-out screencap -p > emulator-screenshots/04-journal.png
+            adb shell uiautomator dump /sdcard/journal.xml
+            adb pull /sdcard/journal.xml emulator-screenshots/journal.xml
+            grep -q "Журнал поездок" emulator-screenshots/journal.xml
+            adb shell input tap 675 1740
+            sleep 2
+            adb exec-out screencap -p > emulator-screenshots/05-economy.png
+            adb shell uiautomator dump /sdcard/economy.xml
+            adb pull /sdcard/economy.xml emulator-screenshots/economy.xml
+            grep -q "Экономика смены" emulator-screenshots/economy.xml
+            adb shell input tap 945 1740
+            sleep 2
+            adb exec-out screencap -p > emulator-screenshots/06-settings.png
+            adb shell uiautomator dump /sdcard/settings.xml
+            adb pull /sdcard/settings.xml emulator-screenshots/settings.xml
+            grep -q "Настройки" emulator-screenshots/settings.xml
+            adb shell pidof ru.taxiassist
+            adb shell pkill -INT screenrecord || true
+            sleep 2
+            kill -INT "$RECORDER_PID" 2>/dev/null || true
+            wait "$RECORDER_PID" 2>/dev/null || true
+            adb pull /sdcard/taxi-assist-demo.mp4 emulator-screenshots/taxi-assist-demo.mp4
+            test -s emulator-screenshots/taxi-assist-demo.mp4
+            adb logcat -d -t 6000 > emulator-screenshots/logcat.txt
+            ! grep -E "FATAL EXCEPTION|Process: ru.taxiassist" emulator-screenshots/logcat.txt
       - name: Upload emulator screenshots and UI hierarchy
         if: always()
         uses: actions/upload-artifact@v4
