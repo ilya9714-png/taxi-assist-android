@@ -8,6 +8,7 @@ class OfferDetailsParserTest {
     @Test
     fun parsesRussianYandexOfferCardWithCyrillicAddresses() {
         val text = """
+            Ближняя подача
             2,1 км · 5 мин
             A
             Дмитровское шоссе, 51к1
@@ -15,6 +16,7 @@ class OfferDetailsParserTest {
             Дмитровское шоссе, 88к2
             Пассажир
             ★ 5.00
+            Принять
         """.trimIndent()
 
         val offer = OfferDetailsParser.parse(text)
@@ -49,6 +51,40 @@ class OfferDetailsParserTest {
         assertTrue(offer.pickupAddress.orEmpty().contains("Алтуфьевское шоссе, 12"))
         assertTrue(offer.destinationAddress.orEmpty().contains("проезд Кирова, 12"))
         assertEquals(null, offer.explicitFareRub)
+    }
+
+    @Test
+    fun rejectsAcceptedRideNavigationScreenAsIncomingOffer() {
+        val text = """
+            TAXI ASSIST
+            10 KM
+            Потом
+            11 км
+            16 мин
+            Долгопрудный, Старое Дмитровское шоссе, 11, подъезд 5
+            Оплата картой
+            Комфорт+
+        """.trimIndent()
+
+        assertEquals(false, OfferDetailsParser.isIncomingOffer(text))
+        val parsed = OfferDetailsParser.parse(text)
+        assertEquals(null, parsed.pickupKm)
+        assertEquals(null, parsed.pickupMinutes)
+    }
+
+    @Test
+    fun acceptsRealIncomingOfferCard() {
+        val text = """
+            Ближняя подача
+            1,6 км · 5 мин
+            (А) Алтуфьевское шоссе, 12
+            (Б) проезд Кирова, 12
+            Пассажир
+            Принять
+            ×2.80
+        """.trimIndent()
+
+        assertEquals(true, OfferDetailsParser.isIncomingOffer(text))
     }
 
 }
