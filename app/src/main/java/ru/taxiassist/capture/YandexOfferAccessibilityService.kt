@@ -167,11 +167,15 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\nНе удалось прочитать текст карточки")
             return
         }
+        // Do not interpret the active navigation route (e.g. 11 km / 16 min)
+        // as a new offer. Only a card with pickup category, pickup metric and accept action qualifies.
+        if (!OfferDetailsParser.isIncomingOffer(text)) {
+            hideOverlay()
+            return
+        }
         val parsed = OfferDetailsParser.parse(text)
-        val pickupKm = parsed.pickupKm ?: Regex("""(?i)(\d+(?:[.,]\d+)?)\s*км""")
-            .find(text)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
-        val pickupMinutes = parsed.pickupMinutes ?: Regex("""(?i)(\d+)\s*мин""")
-            .find(text)?.groupValues?.get(1)?.toIntOrNull()
+        val pickupKm = parsed.pickupKm
+        val pickupMinutes = parsed.pickupMinutes
         val selectedTariff = getSharedPreferences("taxi-assist-settings", MODE_PRIVATE)
             .getString("tariff", "Комфорт+") ?: "Комфорт+"
         val tariff = parsed.tariff?.title ?: selectedTariff
