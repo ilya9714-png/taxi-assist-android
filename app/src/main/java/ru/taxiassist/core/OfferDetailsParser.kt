@@ -46,7 +46,7 @@ object OfferDetailsParser {
             val nextStart = matches.getOrNull(index + 1)?.range?.first ?: text.length
             val candidate = cleanAddress(text.substring(match.range.last + 1, nextStart))
             val addressLike = candidate != null && Regex(
-                """(?iu)(улиц|ул\.?|шоссе|проспект|пр-т|переул|бульвар|набереж|район|кп\s|пос[её]лок|дом|д\.?\s*\d|\d{1,2}к\d)"""
+                """(?iu)(улиц|ул\.?|проезд|пр-д|шоссе|проспект|пр-т|переул|бульвар|набереж|район|кп\s|пос[её]лок|дом|д\.?\s*\d|\d{1,2}к\d)"""
             ).containsMatchIn(candidate)
             if (addressLike) {
                 when (match.groupValues[1].uppercase()) {
