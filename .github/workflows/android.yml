@@ -6,9 +6,14 @@ concurrency:
 
 on:
   push:
-    branches: [ "main", "feature/ios-polish-auto-capture" ]
+    branches:
+      - "main"
+      - "feature/ios-polish-auto-capture"
+      - "feature/**"
   pull_request:
-    branches: [ "main" ]
+    branches:
+      - "main"
+      - "integration/**"
   workflow_dispatch:
 
 jobs:
