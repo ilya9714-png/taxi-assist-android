@@ -608,8 +608,6 @@ class MainActivity : ComponentActivity() {
             Text("Войди в свой аккаунт непосредственно в официальном приложении Яндекс Go. Taxi Assist не получает и не хранит пароль, SMS-коды или токены.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Button(onClick = openYandexGo, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
-                Icon(Icons.Filled.Login, null)
-                Spacer(Modifier.width(8.dp))
                 Text("Открыть Яндекс Go и войти")
             }
             Text("После входа вернись в Taxi Assist. При проверке заказа приложение откроет маршрут в той же сессии Яндекс Go.",
