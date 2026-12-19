@@ -267,7 +267,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
         val labelled = Regex("""(?iu)(?:стоимость|цена|заказать|итого|к оплате)[^0-9]{0,35}([0-9][0-9 ]{0,7})\s*(?:₽|руб(?:лей|ля)?|р\b)""")
             .find(normalized)?.groupValues?.get(1)
-        val anyCurrency = Regex("""(?iu)([0-9][0-9 ]{0,7})\\s*(?:₽|руб(?:лей|ля)?|р\\b)""")
+        val anyCurrency = Regex("""(?iu)([0-9][0-9 ]{0,7})\s*(?:₽|руб(?:лей|ля)?|р\b)""")
             .find(normalized)?.groupValues?.get(1)
         val amount = (labelled ?: anyCurrency)?.filterNot(Char::isWhitespace)?.toIntOrNull()
         if (amount != null && amount in 50..100000) {
