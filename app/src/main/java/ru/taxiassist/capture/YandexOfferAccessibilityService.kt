@@ -51,6 +51,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     private var returningFromYandexGo = false
     private var lastPassengerFareRub: Int? = null
     private var lastPassengerFareAt = 0L
+    private var lastDriverNetRub: Double? = null
+    private var lastOfferTariff: String = ""
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -241,9 +243,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                                 val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
                                     maximumFractionDigits = 0
                                 }
-                                val hourlyNet = if (forecast.totalMinutes > 0)
-                                    forecast.driverNetRub * 60.0 / forecast.totalMinutes else 0.0
-                                val verdict = if (hourlyNet >= 833.0) "БРАТЬ" else "ПРОПУСТИТЬ"
+                                lastDriverNetRub = forecast.driverNetRub
+                                lastOfferTariff = tariff
                                 val updatedAt = TariffRateStore.publicRatesUpdatedAt(this@YandexOfferAccessibilityService)
                                 val rateStatus = if (updatedAt > 0L) "Тариф Яндекса обновлён" else "Публичные ставки из кэша"
                                 showOverlay(
@@ -291,23 +292,27 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     private fun processYandexGoScreen(text: String) {
         if (text.isBlank()) return
-        val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
-        val labelled = Regex("""(?iu)(?:стоимость|цена|заказать|итого|к оплате)[^0-9]{0,35}([0-9][0-9 ]{0,7})\s*(?:₽|руб(?:лей|ля)?|р\b)""")
-            .find(normalized)?.groupValues?.get(1)
-        val anyCurrency = Regex("""(?iu)([0-9][0-9 ]{0,7})\s*(?:₽|руб(?:лей|ля)?|р\b)""")
-            .find(normalized)?.groupValues?.get(1)
-        val amount = (labelled ?: anyCurrency)?.filterNot(Char::isWhitespace)?.toIntOrNull()
-        if (amount != null && amount in 50..100000) {
-            lastPassengerFareRub = amount
-            lastPassengerFareAt = System.currentTimeMillis()
-            val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).format(amount)
-            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nПассажирская цена: $money ₽\nВозвращаюсь к заказу в Яндекс Про…")
-            if (returningFromYandexGo) Handler(Looper.getMainLooper()).postDelayed({
-                performGlobalAction(GLOBAL_ACTION_BACK)
+        when (val screen = ru.taxiassist.core.YandexGoScreenParser.parse(text)) {
+            ru.taxiassist.core.YandexGoScreenState.LoginRequired -> {
                 returningFromYandexGo = false
-            }, 900L)
-        } else {
-            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nМаршрут открыт. Ожидаю расчёт пассажирской цены…")
+                showOverlay("TAXI ASSIST  •  НУЖЕН ВХОД\nВойди в аккаунт в официальном Яндекс Go. После входа вернись к заказу.")
+            }
+            ru.taxiassist.core.YandexGoScreenState.Waiting -> {
+                showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nМаршрут открыт. Жду цену выбранного тарифа…")
+            }
+            is ru.taxiassist.core.YandexGoScreenState.Fare -> {
+                val amount = screen.amountRub
+                lastPassengerFareRub = amount
+                lastPassengerFareAt = System.currentTimeMillis()
+                val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).format(amount)
+                val driverNet = lastDriverNetRub
+                val comparison = if (driverNet == null) "" else "\nВодителю по модели: " + NumberFormat.getNumberInstance(Locale("ru", "RU")).format(driverNet) + " ₽"
+                showOverlay("TAXI ASSIST  •  ЦЕНА ЯНДЕКС GO\nПассажирская цена: " + money + " ₽" + comparison + "\nТариф: " + lastOfferTariff + "\nВозвращаюсь в Яндекс Про…")
+                if (returningFromYandexGo) Handler(Looper.getMainLooper()).postDelayed({
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                    returningFromYandexGo = false
+                }, 900L)
+            }
         }
     }
 
