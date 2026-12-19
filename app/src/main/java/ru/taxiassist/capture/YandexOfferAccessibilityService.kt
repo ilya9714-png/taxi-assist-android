@@ -6,6 +6,9 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.content.Intent
+import android.net.Uri
+import android.widget.Button
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -36,6 +39,8 @@ import kotlinx.coroutines.launch
 class YandexOfferAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var overlay: TextView? = null
+    private var goButton: Button? = null
+    private var goButtonUrl: String? = null
     private var ocrInProgress = false
     private var lastOcrAt = 0L
     private var lastOverlayMessage = ""
@@ -50,7 +55,19 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.packageName?.toString() != TARGET_PACKAGE) {
+        val activePackage = event?.packageName?.toString()
+        if (activePackage == YANDEX_GO_PACKAGE) {
+            val goRoot = rootInActiveWindow
+            val goTexts = mutableListOf<String>()
+            if (goRoot != null) {
+                try { collectText(goRoot, goTexts) } finally { goRoot.recycle() }
+            }
+            val goContent = goTexts.distinct().joinToString("\\n").take(MAX_CONTENT_LENGTH)
+            if (goContent.isNotBlank()) processYandexGoScreen(goContent)
+            requestOcr(event)
+            return
+        }
+        if (activePackage != TARGET_PACKAGE) {
             hideOverlay()
             return
         }
@@ -117,6 +134,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                     Handler(Looper.getMainLooper()).post {
                         if (recognizedText.startsWith("Ошибка русского OCR:")) {
                             showOverlay("TAXI ASSIST\\n$recognizedText")
+                        } else if (rootInActiveWindow?.packageName?.toString() == YANDEX_GO_PACKAGE) {
+                            processYandexGoScreen(recognizedText.take(MAX_CONTENT_LENGTH))
                         } else {
                             processRecognizedOffer(recognizedText.take(MAX_CONTENT_LENGTH))
                         }
@@ -186,6 +205,14 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\nА–Б распознаны • подача $pickupKm км / $pickupMinutes мин\nОбновляю тарифы Яндекса и строю маршрут…")
 
         CoroutineScope(Dispatchers.IO).launch {
+            val yandexGoLink = runCatching {
+                ru.taxiassist.core.YandexGoLinkBuilder.build(
+                    this@YandexOfferAccessibilityService,
+                    addressPair.first,
+                    addressPair.second,
+                    tariff
+                )
+            }.getOrNull()
             TariffRateStore.refreshPublicMoscowRates(this@YandexOfferAccessibilityService)
             val currentRates = TariffRateStore.load(this@YandexOfferAccessibilityService) ?: rates
             DrivingRouteLookup.estimate(this@YandexOfferAccessibilityService,
@@ -213,11 +240,12 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                                 val updatedAt = TariffRateStore.publicRatesUpdatedAt(this@YandexOfferAccessibilityService)
                                 val rateStatus = if (updatedAt > 0L) "Тариф Яндекса обновлён" else "Публичные ставки из кэша"
                                 showOverlay(
-                                    "TAXI ASSIST  •  ПРОГНОЗ\nРЕШЕНИЕ: $verdict\n" +
-                                        "Пассажиру ≈ ${money.format(forecast.passengerFareRub)} ₽\n" +
-                                        "Тебе чистыми ≈ ${money.format(forecast.driverNetRub)} ₽\n" +
-                                        "${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин • $tariff\n" +
-                                        "$rateStatus • коэффициент ${if (parsed.surgeMultiplier == null) "×1,0 (не показан)" else "×$multiplier"}"
+                                    "TAXI ASSIST  •  ПРОВЕРКА ЦЕНЫ\nМаршрут распознан • $tariff\n" +
+                                        "Открой Яндекс Go, чтобы увидеть актуальную цену пассажиру.\n" +
+                                        "Старая расчётная оценка: ≈ ${money.format(forecast.passengerFareRub)} ₽ (не цена Яндекса)\n" +
+                                        "Тебе чистыми по модели ≈ ${money.format(forecast.driverNetRub)} ₽\n" +
+                                        "${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин • $rateStatus",
+                                    yandexGoLink
                                 )
                             }
                         },
@@ -231,6 +259,22 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                     if (pending != null) processRecognizedOffer(pending)
                 }
             }
+        }
+    }
+
+    private fun processYandexGoScreen(text: String) {
+        if (text.isBlank()) return
+        val normalized = text.replace('\\u00A0', ' ').replace('\\u202F', ' ')
+        val labelled = Regex("""(?iu)(?:стоимость|цена|заказать|итого|к оплате)[^0-9]{0,35}([0-9][0-9 ]{0,7})\\s*(?:₽|руб(?:лей|ля)?|р\\b)""")
+            .find(normalized)?.groupValues?.get(1)
+        val anyCurrency = Regex("""(?iu)([0-9][0-9 ]{0,7})\\s*(?:₽|руб(?:лей|ля)?|р\\b)""")
+            .find(normalized)?.groupValues?.get(1)
+        val amount = (labelled ?: anyCurrency)?.filterNot(Char::isWhitespace)?.toIntOrNull()
+        if (amount != null && amount in 50..100000) {
+            val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).format(amount)
+            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\\nНайдено на экране: $money ₽\\nПроверь, что это цена выбранного тарифа и маршрута.")
+        } else {
+            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\\nМаршрут открыт. Цена пока не найдена — дождись загрузки стоимости.")
         }
     }
 
@@ -349,7 +393,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun showOverlay(message: String) {
+    private fun showOverlay(message: String, routeUrl: String? = null) {
         if (!Settings.canDrawOverlays(this)) return
         val wm = windowManager ?: return
         var view = overlay
@@ -419,6 +463,36 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             view.text = message
             lastOverlayMessage = message
         }
+        if (!routeUrl.isNullOrBlank() && routeUrl != goButtonUrl) {
+            goButton?.let { runCatching { wm.removeView(it) } }
+            val button = Button(this).apply {
+                text = "ПРОВЕРИТЬ ЦЕНУ В ЯНДЕКС GO"
+                isAllCaps = false
+                setOnClickListener {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(routeUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure { showOverlay("TAXI ASSIST\\nНе удалось открыть Яндекс Go: ${it.message}") }
+                }
+            }
+            val buttonParams = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = 112
+            }
+            runCatching { wm.addView(button, buttonParams) }.onSuccess {
+                goButton = button
+                goButtonUrl = routeUrl
+            }
+        } else if (routeUrl.isNullOrBlank()) {
+            goButton?.let { runCatching { wm.removeView(it) } }
+            goButton = null
+            goButtonUrl = null
+        }
     }
 
     private fun hideOverlay() {
@@ -431,6 +505,9 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             // Permission can be revoked while the service is active.
         }
         overlay = null
+        goButton?.let { runCatching { windowManager?.removeView(it) } }
+        goButton = null
+        goButtonUrl = null
         lastOverlayMessage = ""
     }
 
@@ -443,6 +520,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TARGET_PACKAGE = "ru.yandex.taximeter"
+        private const val YANDEX_GO_PACKAGE = "ru.yandex.taxi"
         private const val MAX_CONTENT_LENGTH = 5000
         private const val OCR_INTERVAL_MS = 1200L
     }
