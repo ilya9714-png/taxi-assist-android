@@ -295,10 +295,10 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         when (val screen = ru.taxiassist.core.YandexGoScreenParser.parse(text)) {
             ru.taxiassist.core.YandexGoScreenState.LoginRequired -> {
                 returningFromYandexGo = false
-                showOverlay("TAXI ASSIST  •  НУЖЕН ВХОД\nВойди в аккаунт в официальном Яндекс Go. После входа вернись к заказу.")
+                showOverlay("TAXI ASSIST  •  НУЖЕН ВХОД: войди в аккаунт в официальном Яндекс Go, затем вернись к заказу.")
             }
             ru.taxiassist.core.YandexGoScreenState.Waiting -> {
-                showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nМаршрут открыт. Жду цену выбранного тарифа…")
+                showOverlay("TAXI ASSIST  •  ЯНДЕКС GO: маршрут открыт, жду цену выбранного тарифа…")
             }
             is ru.taxiassist.core.YandexGoScreenState.Fare -> {
                 val amount = screen.amountRub
@@ -306,8 +306,8 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 lastPassengerFareAt = System.currentTimeMillis()
                 val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).format(amount)
                 val driverNet = lastDriverNetRub
-                val comparison = if (driverNet == null) "" else "\nВодителю по модели: " + NumberFormat.getNumberInstance(Locale("ru", "RU")).format(driverNet) + " ₽"
-                showOverlay("TAXI ASSIST  •  ЦЕНА ЯНДЕКС GO\nПассажирская цена: " + money + " ₽" + comparison + "\nТариф: " + lastOfferTariff + "\nВозвращаюсь в Яндекс Про…")
+                val comparison = if (driverNet == null) "" else " | Водителю по модели: " + NumberFormat.getNumberInstance(Locale("ru", "RU")).format(driverNet) + " ₽"
+                showOverlay("TAXI ASSIST • ЦЕНА ЯНДЕКС GO: пассажир " + money + " ₽" + comparison + " | тариф " + lastOfferTariff + " | возвращаюсь в Яндекс Про…")
                 if (returningFromYandexGo) Handler(Looper.getMainLooper()).postDelayed({
                     performGlobalAction(GLOBAL_ACTION_BACK)
                     returningFromYandexGo = false
