@@ -90,6 +90,21 @@ object OfferDetailsParser {
     }
 
 
+    /**
+     * Incoming offers have a pickup category and an accept action.
+     * Navigation during an already accepted ride has route ETA/distance but neither marker.
+     */
+    fun isIncomingOffer(text: String): Boolean {
+        val hasPickupCategory = Regex("""(?iu)(?:ближняя|средняя|дальняя)\s+подача""")
+            .containsMatchIn(text)
+        val hasAcceptAction = Regex("""(?iu)\bпринять\b|новый\s+заказ""")
+            .containsMatchIn(text)
+        val hasPickupMetric = Regex(
+            """(?iu)[0-9]+(?:[,.][0-9]+)?\s*(?:км|м)\s*(?:[:：.·•]|[-–—])\s*[0-9]+\s*мин"""
+        ).containsMatchIn(text)
+        return hasPickupCategory && hasAcceptAction && hasPickupMetric
+    }
+
     fun parse(text: String): ParsedOfferDetails {
         val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
             .replace('•', '·').replace(Regex("""[ \t]+"""), " ")
