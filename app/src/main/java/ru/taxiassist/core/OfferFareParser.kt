@@ -11,8 +11,7 @@ object OfferFareParser {
         for (pattern in patterns) {
             val match = pattern.find(text) ?: continue
             val raw = match.groupValues[1]
-                .replace(" ", "")
-                .replace(" ", "")
+                .filterNot { it.isWhitespace() || it == '\u00A0' || it == '\u202F' }
                 .replace(',', '.')
             raw.toDoubleOrNull()?.takeIf { it in 10.0..100000.0 }?.let { return it }
         }
