@@ -48,6 +48,9 @@ class YandexOfferAccessibilityService : AccessibilityService() {
     private var lastRouteRequestKey: String? = null
     // Keep the newest distinct offer while an OSRM lookup is running; don't silently drop it.
     private var pendingOfferText: String? = null
+    private var returningFromYandexGo = false
+    private var lastPassengerFareRub: Int? = null
+    private var lastPassengerFareAt = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -245,12 +248,13 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                                 val rateStatus = if (updatedAt > 0L) "Тариф Яндекса обновлён" else "Публичные ставки из кэша"
                                 showOverlay(
                                     "TAXI ASSIST  •  ПРОВЕРКА ЦЕНЫ\nМаршрут распознан • $tariff\n" +
-                                        "Открой Яндекс Go, чтобы увидеть актуальную цену пассажиру.\n" +
-                                        "Старая расчётная оценка: ≈ ${money.format(forecast.passengerFareRub)} ₽ (не цена Яндекса)\n" +
+                                        "Запрашиваю ориентировочную цену в Яндекс Go…\n" +
+                                        "Расчётная модель: ≈ ${money.format(forecast.passengerFareRub)} ₽ (не цена Яндекса)\n" +
                                         "Тебе чистыми по модели ≈ ${money.format(forecast.driverNetRub)} ₽\n" +
-                                        "${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин • $rateStatus",
-                                    yandexGoLink
+                                        "${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин • $rateStatus"
                                 )
+                                if (yandexGoLink != null) openYandexGoForFare(yandexGoLink)
+                                else showOverlay("TAXI ASSIST\nНе удалось построить ссылку Яндекс Go. Проверь адреса и геокодирование.")
                             }
                         },
                         onFailure = {
@@ -266,6 +270,25 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Opens the passenger route in the installed Yandex Go app; the user must already be signed in there. */
+    private fun openYandexGoForFare(url: String) {
+        if (returningFromYandexGo) return
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            returningFromYandexGo = true
+            startActivity(intent)
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (returningFromYandexGo && lastPassengerFareAt < System.currentTimeMillis() - 12_000L) {
+                    returningFromYandexGo = false
+                    showOverlay("TAXI ASSIST\nЯндекс Go не вернул цену автоматически. Проверь маршрут и тариф вручную.")
+                }
+            }, 12_000L)
+        } catch (error: Exception) {
+            returningFromYandexGo = false
+            showOverlay("TAXI ASSIST\nНе удалось открыть Яндекс Go: ${error.message ?: "ошибка запуска"}")
+        }
+    }
+
     private fun processYandexGoScreen(text: String) {
         if (text.isBlank()) return
         val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
@@ -275,10 +298,16 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             .find(normalized)?.groupValues?.get(1)
         val amount = (labelled ?: anyCurrency)?.filterNot(Char::isWhitespace)?.toIntOrNull()
         if (amount != null && amount in 50..100000) {
+            lastPassengerFareRub = amount
+            lastPassengerFareAt = System.currentTimeMillis()
             val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).format(amount)
-            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nНайдено на экране: $money ₽\nПроверь, что это цена выбранного тарифа и маршрута.")
+            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nПассажирская цена: $money ₽\nВозвращаюсь к заказу в Яндекс Про…")
+            if (returningFromYandexGo) Handler(Looper.getMainLooper()).postDelayed({
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                returningFromYandexGo = false
+            }, 900L)
         } else {
-            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nМаршрут открыт. Цена пока не найдена — дождись загрузки стоимости.")
+            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nМаршрут открыт. Ожидаю расчёт пассажирской цены…")
         }
     }
 
