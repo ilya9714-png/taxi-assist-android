@@ -62,7 +62,7 @@ class YandexOfferAccessibilityService : AccessibilityService() {
             if (goRoot != null) {
                 try { collectText(goRoot, goTexts) } finally { goRoot.recycle() }
             }
-            val goContent = goTexts.distinct().joinToString("\\n").take(MAX_CONTENT_LENGTH)
+            val goContent = goTexts.distinct().joinToString("\n").take(MAX_CONTENT_LENGTH)
             if (goContent.isNotBlank()) processYandexGoScreen(goContent)
             requestOcr(event)
             return
@@ -264,17 +264,17 @@ class YandexOfferAccessibilityService : AccessibilityService() {
 
     private fun processYandexGoScreen(text: String) {
         if (text.isBlank()) return
-        val normalized = text.replace('\\u00A0', ' ').replace('\\u202F', ' ')
-        val labelled = Regex("""(?iu)(?:стоимость|цена|заказать|итого|к оплате)[^0-9]{0,35}([0-9][0-9 ]{0,7})\\s*(?:₽|руб(?:лей|ля)?|р\\b)""")
+        val normalized = text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        val labelled = Regex("""(?iu)(?:стоимость|цена|заказать|итого|к оплате)[^0-9]{0,35}([0-9][0-9 ]{0,7})\s*(?:₽|руб(?:лей|ля)?|р\b)""")
             .find(normalized)?.groupValues?.get(1)
         val anyCurrency = Regex("""(?iu)([0-9][0-9 ]{0,7})\\s*(?:₽|руб(?:лей|ля)?|р\\b)""")
             .find(normalized)?.groupValues?.get(1)
         val amount = (labelled ?: anyCurrency)?.filterNot(Char::isWhitespace)?.toIntOrNull()
         if (amount != null && amount in 50..100000) {
             val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).format(amount)
-            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\\nНайдено на экране: $money ₽\\nПроверь, что это цена выбранного тарифа и маршрута.")
+            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nНайдено на экране: $money ₽\nПроверь, что это цена выбранного тарифа и маршрута.")
         } else {
-            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\\nМаршрут открыт. Цена пока не найдена — дождись загрузки стоимости.")
+            showOverlay("TAXI ASSIST  •  ЯНДЕКС GO\nМаршрут открыт. Цена пока не найдена — дождись загрузки стоимости.")
         }
     }
 
