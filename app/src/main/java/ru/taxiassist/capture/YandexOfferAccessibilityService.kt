@@ -211,7 +211,12 @@ class YandexOfferAccessibilityService : AccessibilityService() {
         }
         routeRequestInProgress = true
         lastRouteRequestKey = key
-        showOverlay("TAXI ASSIST  •  РУССКИЙ OCR\nА–Б распознаны • подача $pickupKm км / $pickupMinutes мин\nОбновляю тарифы Яндекса и строю маршрут…")
+        // Clear values from the previous order before showing any new information.
+        lastDriverNetRub = null
+        lastPassengerFareRub = null
+        lastPassengerFareAt = 0L
+        lastOfferTariff = tariff
+        showCompactOffer(tariff, null, null, "Считаю маршрут…")
 
         CoroutineScope(Dispatchers.IO).launch {
             val yandexGoLink = runCatching {
@@ -222,14 +227,19 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                     tariff
                 )
             }.getOrNull()
-            TariffRateStore.refreshPublicMoscowRates(this@YandexOfferAccessibilityService)
-            val currentRates = TariffRateStore.load(this@YandexOfferAccessibilityService) ?: rates
+
+            // Refresh tariff data in parallel; don't hold up route calculation on a network refresh.
+            launch {
+                runCatching { TariffRateStore.refreshPublicMoscowRates(this@YandexOfferAccessibilityService) }
+            }
+
             DrivingRouteLookup.estimate(this@YandexOfferAccessibilityService,
                 addressPair.first, addressPair.second) { result ->
                 Handler(Looper.getMainLooper()).post {
                     routeRequestInProgress = false
                     result.fold(
                         onSuccess = { route ->
+                            val currentRates = TariffRateStore.load(this@YandexOfferAccessibilityService) ?: rates
                             val forecast = runCatching {
                                 TariffForecastEngine.calculate(
                                     OfferRoute(pickupKm, pickupMinutes, route.distanceKm,
@@ -238,28 +248,18 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                                 )
                             }.getOrNull()
                             if (forecast == null) {
-                                showOverlay("TAXI ASSIST\nНе удалось рассчитать прогноз по текущим ставкам")
+                                showCompactOffer(tariff, route.durationMinutes, null, "Не удалось рассчитать цену")
                             } else {
-                                val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
-                                    maximumFractionDigits = 0
-                                }
                                 lastDriverNetRub = forecast.driverNetRub
-                                lastOfferTariff = tariff
-                                val updatedAt = TariffRateStore.publicRatesUpdatedAt(this@YandexOfferAccessibilityService)
-                                val rateStatus = if (updatedAt > 0L) "Тариф Яндекса обновлён" else "Публичные ставки из кэша"
-                                showOverlay(
-                                    "TAXI ASSIST  •  ПРОВЕРКА ЦЕНЫ\nМаршрут распознан • $tariff\n" +
-                                        "Запрашиваю ориентировочную цену в Яндекс Go…\n" +
-                                        "Расчётная модель: ≈ ${money.format(forecast.passengerFareRub)} ₽ (не цена Яндекса)\n" +
-                                        "Тебе чистыми по модели ≈ ${money.format(forecast.driverNetRub)} ₽\n" +
-                                        "${money.format(forecast.totalKm)} км • ${forecast.totalMinutes} мин • $rateStatus"
-                                )
+                                showCompactOffer(tariff, forecast.totalMinutes,
+                                    forecast.passengerFareRub, "Оценка · уточняю цену в Go")
                                 if (yandexGoLink != null) openYandexGoForFare(yandexGoLink)
-                                else showOverlay("TAXI ASSIST\nНе удалось построить ссылку Яндекс Go. Проверь адреса и геокодирование.")
+                                else showCompactOffer(tariff, forecast.totalMinutes,
+                                    forecast.passengerFareRub, "Оценка · Go недоступен")
                             }
                         },
                         onFailure = {
-                            showOverlay("TAXI ASSIST\nНе построен маршрут А–Б: ${it.message ?: "проверь адреса"}")
+                            showCompactOffer(tariff, null, null, "Не удалось построить маршрут")
                             lastRouteRequestKey = null
                         }
                     )
@@ -269,6 +269,14 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    private fun showCompactOffer(tariff: String, eta: Int?, passengerFare: Double?, status: String) {
+        val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply { maximumFractionDigits = 0 }
+        val etaText = eta?.let { "$it мин" } ?: "—"
+        val fareText = passengerFare?.let { "≈ ${money.format(it)} ₽" } ?: "считаю…"
+        val driverText = lastDriverNetRub?.let { "Водителю ≈ ${money.format(it)} ₽" } ?: "Доход водителя уточняется"
+        showOverlay("TAXI ASSIST  •  $tariff\\n$etaText  •  Пассажиру $fareText\\n$driverText\\n$status")
     }
 
     /** Opens the passenger route in the installed Yandex Go app; the user must already be signed in there. */
