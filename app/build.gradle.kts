@@ -12,12 +12,15 @@ android {
     namespace = "ru.taxiassist"
     compileSdk = 35
 
+    // Use the monotonically increasing GitHub Actions run number in CI so every
+    // published APK can be installed as an in-place update (never as a downgrade).
+    val ciBuildNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()
     defaultConfig {
         applicationId = "ru.taxiassist"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = ciBuildNumber ?: 10
+        versionName = if (ciBuildNumber != null) "0.9.$ciBuildNumber" else "0.9.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
