@@ -306,16 +306,16 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                 showOverlay("TAXI ASSIST  •  НУЖЕН ВХОД: войди в аккаунт в официальном Яндекс Go, затем вернись к заказу.")
             }
             ru.taxiassist.core.YandexGoScreenState.Waiting -> {
-                showOverlay("TAXI ASSIST  •  ЯНДЕКС GO: маршрут открыт, жду цену выбранного тарифа…")
+                // Keep the useful estimate visible while Go is still calculating its passenger fare.
+                if (lastOfferTariff.isBlank()) {
+                    showOverlay("TAXI ASSIST  •  ЯНДЕКС GO: ожидаю цену маршрута…")
+                }
             }
             is ru.taxiassist.core.YandexGoScreenState.Fare -> {
                 val amount = screen.amountRub
                 lastPassengerFareRub = amount
                 lastPassengerFareAt = System.currentTimeMillis()
-                val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).format(amount)
-                val driverNet = lastDriverNetRub
-                val comparison = if (driverNet == null) "" else " | Водителю по модели: " + NumberFormat.getNumberInstance(Locale("ru", "RU")).format(driverNet) + " ₽"
-                showOverlay("TAXI ASSIST • ЦЕНА ЯНДЕКС GO: пассажир " + money + " ₽" + comparison + " | тариф " + lastOfferTariff + " | возвращаюсь в Яндекс Про…")
+                showCompactOffer(lastOfferTariff.ifBlank { "Тариф" }, null, amount.toDouble(), "Фактическая цена из Яндекс Go")
                 if (returningFromYandexGo) Handler(Looper.getMainLooper()).postDelayed({
                     performGlobalAction(GLOBAL_ACTION_BACK)
                     returningFromYandexGo = false
