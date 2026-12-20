@@ -234,7 +234,16 @@ class MainActivity : ComponentActivity() {
                                 { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))) },
                                 { val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                                     mapCaptureLauncher.launch(manager.createScreenCaptureIntent()) },
-                                { startService(Intent(this@MainActivity, MapCoefficientCaptureService::class.java).setAction(MapCoefficientCaptureService.ACTION_STOP)) }
+                                { startService(Intent(this@MainActivity, MapCoefficientCaptureService::class.java).setAction(MapCoefficientCaptureService.ACTION_STOP)) },
+                                {
+                                    val goIntent = packageManager.getLaunchIntentForPackage("ru.yandex.taxi")
+                                    if (goIntent != null) {
+                                        goIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        startActivity(goIntent)
+                                    } else {
+                                        feedback = "Установи Яндекс Go из официального магазина приложений."
+                                    }
+                                }
                             )
                         }
                     }
@@ -567,7 +576,8 @@ class MainActivity : ComponentActivity() {
     plannedOrders: String, setPlannedOrders: (String) -> Unit, commission: String, setCommission: (String) -> Unit,
     rates: TariffRates?, saveRates: (TariffRates) -> Boolean,
     accessibilityEnabled: Boolean, overlayAllowed: Boolean,
-    accessibility: () -> Unit, overlay: () -> Unit, startMapScan: () -> Unit, stopMapScan: () -> Unit) {
+    accessibility: () -> Unit, overlay: () -> Unit, startMapScan: () -> Unit, stopMapScan: () -> Unit,
+    openYandexGo: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Настройки", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
         SoftCard {
@@ -591,6 +601,16 @@ class MainActivity : ComponentActivity() {
             OutlinedButton(onClick = stopMapScan, modifier = Modifier.fillMaxWidth()) { Text("Остановить сканер") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("3. Сканер карты запрашивает системное разрешение Android на захват экрана. Изображение обрабатывается локально: видео не сохраняется и не отправляется на сервер.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        SoftCard {
+            Text("Аккаунт Яндекс Go", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+            Text("Войди в свой аккаунт непосредственно в официальном приложении Яндекс Go. Taxi Assist не получает и не хранит пароль, SMS-коды или токены.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = openYandexGo, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Orange)) {
+                Text("Открыть Яндекс Go и войти")
+            }
+            Text("После входа вернись в Taxi Assist. При проверке заказа приложение откроет маршрут в той же сессии Яндекс Go.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         SoftCard {
