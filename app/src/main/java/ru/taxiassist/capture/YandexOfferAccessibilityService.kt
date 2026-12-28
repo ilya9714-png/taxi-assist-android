@@ -21,6 +21,8 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import ru.taxiassist.core.OfferRoute
+import ru.taxiassist.core.OfferDecisionEngine
+import ru.taxiassist.core.OfferDecisionStatus
 import ru.taxiassist.core.DrivingRouteLookup
 import ru.taxiassist.core.TariffForecastEngine
 import ru.taxiassist.core.TariffRateStore
@@ -199,11 +201,22 @@ class YandexOfferAccessibilityService : AccessibilityService() {
                             val money = NumberFormat.getNumberInstance(Locale("ru", "RU")).apply {
                                 maximumFractionDigits = 0
                             }
+                            val decision = OfferDecisionEngine.evaluate(forecast)
+                            val recommendation = when (decision.status) {
+                                OfferDecisionStatus.TAKE -> "РЕКОМЕНДАЦИЯ: БРАТЬ"
+                                OfferDecisionStatus.SKIP -> "РЕКОМЕНДАЦИЯ: НЕ БРАТЬ"
+                                OfferDecisionStatus.INSUFFICIENT_DATA -> "РЕКОМЕНДАЦИЯ: НЕДОСТАТОЧНО ДАННЫХ"
+                            }
+                            val hourlyText = decision.netPerHourRub?.let { money.format(it) + " ₽/ч" } ?: "—"
+                            val beforeFixedText = decision.netBeforeFixedVehicleCostsRub?.let { money.format(it) + " ₽" } ?: "—"
                             showOverlay(
                                 "TAXI ASSIST  •  ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ\n" +
-                                    (if (forecast.driverNetRub > 0) "РЕКОМЕНДАЦИЯ: БРАТЬ*\n" else "РЕКОМЕНДАЦИЯ: НЕ БРАТЬ*\n") +
+                                    recommendation + "\n" +
                                     "Пассажиру ≈ " + money.format(forecast.passengerFareRub) + " ₽\n" +
-                                    "Тебе чистыми ≈ " + money.format(forecast.driverNetRub) + " ₽\n" +
+                                    "До расходов на авто ≈ " + beforeFixedText + "\n" +
+                                    "После распределённых расходов ≈ " + money.format(forecast.driverNetRub) + " ₽\n" +
+                                    "Доходность: " + hourlyText + " • цель " + money.format(decision.targetPerHourRub) + " ₽/ч\n" +
+                                    decision.reason + "\n" +
                                     (if (paidPickupRub > 0) "Платная подача: +" + money.format(paidPickupRub) + " ₽\n" else "") +
                                     money.format(forecast.totalKm) + " км • " + forecast.totalMinutes + " мин • маршрут OSM\n*По введённым ставкам; решение предварительное"
                             )

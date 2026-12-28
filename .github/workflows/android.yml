@@ -49,8 +49,9 @@ jobs:
           if-no-files-found: error
 
   emulator-smoke-test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Pin a known Android-emulator-compatible runner image; ubuntu-latest advanced to 26.04 and the AVD never appeared.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -66,12 +67,12 @@ jobs:
       - name: Boot Android emulator, install app and capture screens
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: default
+          api-level: 36
+          target: google_apis
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
             set -euo pipefail
             gradle assembleDebug testDebugUnitTest
